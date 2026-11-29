@@ -1,6 +1,6 @@
-import { BadgeCheckIcon, ChevronRightIcon, MinusIcon, PlusIcon, ShoppingCartIcon, TruckIcon } from "lucide-react"
+import { BadgeCheckIcon, ChevronRightIcon, EyeIcon, LockIcon, MinusIcon, PlusIcon, ShoppingCartIcon, StoreIcon, TruckIcon } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 import { toast } from "sonner"
 import { AvailabilityBadge } from "@/components/availability-badge"
@@ -10,11 +10,14 @@ import { ProductVisual } from "@/components/product-visual"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiError } from "@/lib/api"
+import { useAuth } from "@/lib/auth"
+import { useAuthDialog, useRequireAccount } from "@/lib/auth-dialog"
 import { useCart } from "@/lib/cart"
 import { categoryLabel, categoryStyle } from "@/lib/categories"
 import { formatDay, formatPrice, getAvailability } from "@/lib/format"
 import { useProduct, useProducts } from "@/lib/products"
 import { productPhotos } from "@/lib/images"
+import { canGuestView, GUEST_VIEW_LIMIT, recordGuestView, remainingAfterViewing } from "@/lib/guest-views"
 import type { Product } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { NotFoundPage } from "@/pages/not-found-page"
@@ -42,15 +45,85 @@ export function ProductPage() {
           </div>
         </div>
       ) : (
-        // key: reset quantity state when navigating between products
-        <ProductDetails key={product.id} product={product} />
+        // key: reset quantity and view-meter state when navigating between products
+        <MeteredProduct key={product.id} product={product} />
       )}
+    </div>
+  )
+}
+
+/** Guests get GUEST_VIEW_LIMIT different product pages; after that, the sign-in modal. */
+function MeteredProduct({ product }: { product: Product }) {
+  const { isAuthenticated } = useAuth()
+  // Decided once on arrival, so recording this view can't flip it mid-visit.
+  const [{ allowed, remaining }] = useState(() => ({
+    allowed: canGuestView(product.id),
+    remaining: remainingAfterViewing(product.id),
+  }))
+
+  useEffect(() => {
+    if (!isAuthenticated && allowed) recordGuestView(product.id)
+  }, [isAuthenticated, allowed, product.id])
+
+  if (isAuthenticated) return <ProductDetails product={product} />
+  if (!allowed) return <GuestLimitReached />
+  return (
+    <>
+      <GuestViewsNote remaining={remaining} />
+      <ProductDetails product={product} />
+    </>
+  )
+}
+
+function GuestViewsNote({ remaining }: { remaining: number }) {
+  const { open } = useAuthDialog()
+  return (
+    <p className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
+      <EyeIcon className="size-4 shrink-0" aria-hidden />
+      {remaining === 0
+        ? "This is your last free product view."
+        : `${remaining} free product view${remaining === 1 ? "" : "s"} left.`}
+      <button
+        type="button"
+        onClick={() => open({ mode: "register" })}
+        className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+      >
+        Create a free account
+      </button>
+      to browse without limits.
+    </p>
+  )
+}
+
+function GuestLimitReached() {
+  const { open } = useAuthDialog()
+  const reason = `You've viewed ${GUEST_VIEW_LIMIT} products. Sign in or create a free account to keep browsing.`
+  // Offer the modal straight away; the page explains itself if it's dismissed.
+  useEffect(() => open({ reason }), [open, reason])
+
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-16 text-center">
+      <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+        <LockIcon className="size-5" aria-hidden />
+      </span>
+      <h1 className="text-2xl font-semibold tracking-tight">Sign in to keep browsing</h1>
+      <p className="text-muted-foreground">{reason}</p>
+      <div className="flex gap-2">
+        <Button onClick={() => open({ reason })}>Sign In</Button>
+        <Button variant="outline" onClick={() => open({ mode: "register", reason })}>
+          Create Account
+        </Button>
+      </div>
+      <Link to="/shop" className="text-sm text-muted-foreground hover:text-foreground">
+        Back to the shop
+      </Link>
     </div>
   )
 }
 
 function ProductDetails({ product }: { product: Product }) {
   const cart = useCart()
+  const requireAccount = useRequireAccount()
   const { data: all } = useProducts()
   const [qty, setQty] = useState(1)
 
@@ -81,6 +154,10 @@ function ProductDetails({ product }: { product: Product }) {
             <span className="font-mono text-2xl tabular-nums">{formatPrice(product.price, product.currency)}</span>
             <AvailabilityBadge product={product} />
           </div>
+          <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <StoreIcon className="size-4" aria-hidden />
+            Sold by <span className="font-medium text-foreground">{product.seller?.name ?? "ThinkInRed"}</span>
+          </p>
           <p className="mt-6 leading-relaxed whitespace-pre-line text-muted-foreground">{product.description}</p>
 
           <div className="mt-8 flex items-center gap-3">
@@ -99,9 +176,11 @@ function ProductDetails({ product }: { product: Product }) {
               disabled={!canBuy || maxQty === 0}
               onClick={() => {
                 const n = Math.min(qty, maxQty)
-                cart.add(product, n)
-                toast.success(`Added ${n} × ${product.name} to cart`)
-                setQty(1)
+                requireAccount(() => {
+                  cart.add(product, n)
+                  toast.success(`Added ${n} × ${product.name} to cart`)
+                  setQty(1)
+                }, "Sign in or create an account to buy.")
               }}
             >
               <ShoppingCartIcon data-icon="inline-start" />
@@ -169,6 +248,9 @@ function ProductGallery({ product }: { product: Product }) {
               category={product.category}
               imageUrl={current}
               alt={active === 0 ? product.name : `${product.name} — image ${active + 1}`}
+              // The page's LCP image: half of the 72rem layout from md up.
+              sizes="(min-width: 1152px) 540px, (min-width: 768px) 46vw, 100vw"
+              priority
               className="size-full"
               artClassName="w-3/4"
               imageClassName="p-[6%]"
@@ -195,6 +277,7 @@ function ProductGallery({ product }: { product: Product }) {
               <ProductVisual
                 category={product.category}
                 imageUrl={src}
+                sizes="80px"
                 className="size-full"
                 imageClassName="p-1.5 drop-shadow-none"
               />

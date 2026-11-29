@@ -98,11 +98,14 @@ export function ProductFormDialog({
   open,
   onOpenChange,
   product,
+  asSeller = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Product to edit; omit to create a new one. */
   product?: Product | null
+  /** A user listing their own item: no "Featured" switch (only admins can feature). */
+  asSeller?: boolean
 }) {
   const isEdit = Boolean(product)
   const create = useCreateProduct()
@@ -147,9 +150,13 @@ export function ProductFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Product" : "New Product"}</DialogTitle>
+          <DialogTitle>{isEdit ? (asSeller ? "Edit Listing" : "Edit Product") : asSeller ? "New Listing" : "New Product"}</DialogTitle>
           <DialogDescription>
-            {isEdit ? "Changes show up in the store right away." : "Add a product to the store."}
+            {isEdit
+              ? "Changes show up in the store right away."
+              : asSeller
+                ? "List an item for sale. It appears in the shop under your name right away."
+                : "Add a product to the store."}
           </DialogDescription>
         </DialogHeader>
 
@@ -293,7 +300,7 @@ export function ProductFormDialog({
               )}
             />
 
-            <Controller
+            {!asSeller && <Controller
               name="featured"
               control={form.control}
               render={({ field }) => (
@@ -305,7 +312,7 @@ export function ProductFormDialog({
                   <Switch id="p-featured" checked={field.value} onCheckedChange={field.onChange} />
                 </Field>
               )}
-            />
+            />}
 
             <FieldSet>
               <FieldLegend variant="label">Specifications</FieldLegend>
@@ -370,7 +377,7 @@ export function ProductFormDialog({
           </Button>
           <Button type="submit" form="product-form" disabled={pending}>
             {pending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
-            {uploading ? "Uploading photos…" : saving ? "Saving…" : isEdit ? "Save Changes" : "Create Product"}
+            {uploading ? "Uploading photos…" : saving ? "Saving…" : isEdit ? "Save Changes" : asSeller ? "Publish Listing" : "Create Product"}
           </Button>
         </DialogFooter>
       </DialogContent>

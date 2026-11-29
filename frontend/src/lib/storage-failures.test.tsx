@@ -64,9 +64,9 @@ describe("when saved data is corrupt", () => {
     expect(localStorage.getItem("ecommerce.token")).toBeNull()
   })
 
-  it("auth treats unreadable admin details as signed out", () => {
+  it("auth treats unreadable account details as signed out", () => {
     signInAsAdmin()
-    localStorage.setItem("ecommerce.admin", "{not json")
+    localStorage.setItem("ecommerce.account", "{not json")
     const { result } = renderHook(() => useAuth(), { wrapper: authWrapper })
     expect(result.current.isAuthenticated).toBe(false)
   })

@@ -1,14 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/lib/api"
+import { useAuth } from "@/lib/auth"
 import type { Product, ProductInput } from "@/lib/types"
 
+// Everything lives under ["products"], so invalidating `all` refreshes every list.
 const keys = {
   all: ["products"] as const,
   one: (id: number) => ["products", id] as const,
+  /** Per account, so switching accounts never shows someone else's cached listings. */
+  mine: (accountId: number | undefined) => ["products", "mine", accountId] as const,
 }
 
 export function useProducts() {
   return useQuery({ queryKey: keys.all, queryFn: () => api<Product[]>("/products") })
+}
+
+/** The signed-in user's own listings. */
+export function useMyProducts() {
+  const { account } = useAuth()
+  return useQuery({
+    queryKey: keys.mine(account?.id),
+    queryFn: () => api<Product[]>("/products/mine", { auth: true }),
+    enabled: account?.role === "user",
+  })
 }
 
 export function useProduct(id: number) {

@@ -1,7 +1,6 @@
-import { ScrollTrigger } from "gsap/ScrollTrigger"
-import Lenis from "lenis"
+import type Lenis from "lenis"
 import "lenis/dist/lenis.css"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useLocation } from "react-router"
 
 /**
@@ -18,48 +17,46 @@ export function SmoothScroll() {
     const fine = matchMedia("(pointer: fine)").matches
     if (reduce || !fine) return
 
-    const lenis = new Lenis({
-      autoRaf: true,
-      lerp: 0.12,
-      prevent: (node) =>
-        !!node.closest?.('[role="dialog"], [role="listbox"], [role="menu"], [data-slot$="-content"]'),
-    })
-    window.__lenis = lenis
-    lenis.on("scroll", ScrollTrigger.update) // keep GSAP scroll triggers in step with smoothing
+    // Loaded only here, so phones and reduced-motion visitors never download it.
+    let cleanup: (() => void) | undefined
+    let cancelled = false
+    import("lenis").then(({ default: LenisClass }) => {
+      if (cancelled) return
+      const lenis = new LenisClass({
+        autoRaf: true,
+        lerp: 0.12,
+        prevent: (node) =>
+          !!node.closest?.('[role="dialog"], [role="listbox"], [role="menu"], [data-slot$="-content"]'),
+      })
+      window.__lenis = lenis
 
-    // Radix modals set data-scroll-locked on <body>; stop smoothing while it's there.
-    const sync = () => (document.body.hasAttribute("data-scroll-locked") ? lenis.stop() : lenis.start())
-    const observer = new MutationObserver(sync)
-    observer.observe(document.body, { attributes: true, attributeFilter: ["data-scroll-locked"] })
+      // Radix modals set data-scroll-locked on <body>; stop smoothing while it's there.
+      const sync = () => (document.body.hasAttribute("data-scroll-locked") ? lenis.stop() : lenis.start())
+      const observer = new MutationObserver(sync)
+      observer.observe(document.body, { attributes: true, attributeFilter: ["data-scroll-locked"] })
+
+      cleanup = () => {
+        observer.disconnect()
+        lenis.destroy()
+        window.__lenis = undefined
+      }
+    })
 
     return () => {
-      observer.disconnect()
-      lenis.destroy()
-      window.__lenis = undefined
+      cancelled = true
+      cleanup?.()
     }
   }, [])
 
-  // GSAP scroll triggers cache positions; recompute when the page height changes
-  // (pinned sections measure themselves after mount, products load async, …).
+  // New page → start at the top (immediately, no smooth scroll-up). Skipped on
+  // the first render: the page already opens at the top (or where the browser
+  // restores it), and scrolling right after mount would force a layout.
+  const firstRender = useRef(true)
   useEffect(() => {
-    let frame = 0
-    let lastHeight = 0
-    const ro = new ResizeObserver(() => {
-      const h = document.documentElement.scrollHeight
-      if (h === lastHeight) return
-      lastHeight = h
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => ScrollTrigger.refresh())
-    })
-    ro.observe(document.body)
-    return () => {
-      ro.disconnect()
-      cancelAnimationFrame(frame)
+    if (firstRender.current) {
+      firstRender.current = false
+      return
     }
-  }, [])
-
-  // New page → start at the top (immediately, no smooth scroll-up).
-  useEffect(() => {
     if (window.__lenis) window.__lenis.scrollTo(0, { immediate: true })
     else window.scrollTo(0, 0)
   }, [pathname])

@@ -28,7 +28,7 @@ export function LoginPage() {
     defaultValues: { email: "", password: "" },
   })
 
-  if (auth.isAuthenticated) return <Navigate to={from} replace />
+  if (auth.isAdmin) return <Navigate to={from} replace />
 
   async function onSubmit(values: FormValues) {
     setServerError(null)

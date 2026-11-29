@@ -5,6 +5,7 @@ import { Link } from "react-router"
 import { CountUp } from "@/components/home/count-up"
 import SplitText from "@/components/SplitText"
 import { Button } from "@/components/ui/button"
+import { HERO_IMAGE } from "@/lib/hero-image"
 import { EASE_OUT } from "@/lib/motion"
 import type { Product } from "@/lib/types"
 
@@ -154,10 +155,12 @@ export function Hero({ products }: { products: Product[] | undefined }) {
               className="group relative mx-auto block w-full max-w-[34rem] rounded-3xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <img
-                src="/products/hero-thinkpad-25.webp"
+                src={HERO_IMAGE.src}
+                srcSet={HERO_IMAGE.srcSet}
+                sizes={HERO_IMAGE.sizes}
                 alt=""
-                width={1400}
-                height={1148}
+                width={HERO_IMAGE.width}
+                height={HERO_IMAGE.height}
                 fetchPriority="high"
                 className="relative w-full drop-shadow-[0_30px_60px_rgba(0,0,0,0.55)] transition-transform duration-700 ease-(--ease-out) group-hover:-rotate-1 group-hover:scale-[1.02]"
               />

@@ -5,6 +5,9 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#121216" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The text font (Latin, all weights). Found only after the CSS loads otherwise;
+         the hero headline waits for it before animating in. Vite rewrites the path. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wdth-normal.woff2" />
     <title>ThinkInRed — ThinkPad laptops, monitors &amp; gear</title>
     <meta name="description" content="A portfolio e-commerce demo for pre-owned ThinkPad gear from 2010–2020: laptops, ThinkCentre desktops, monitors, keyboards, mice and bags." />
       <script>
@@ -13,6 +16,20 @@
         if (t !== "light" && (t !== "system" || matchMedia("(prefers-color-scheme: dark)").matches))
           document.documentElement.classList.add("dark");
       } catch (e) {}
+    </script>
+    <script>
+      // The home hero photo is the LCP element but only appears once the JS
+      // bundle runs. Start downloading it now, on the home page only.
+      // Keep in sync with src/lib/hero-image.ts (a test checks).
+      if (location.pathname === "/") {
+        var hero = document.createElement("link");
+        hero.rel = "preload";
+        hero.as = "image";
+        hero.setAttribute("imagesrcset", "/products/hero-thinkpad-25-w320.webp 320w, /products/hero-thinkpad-25-w640.webp 640w, /products/hero-thinkpad-25-w1000.webp 1000w, /products/hero-thinkpad-25.webp 1400w");
+        hero.setAttribute("imagesizes", "(min-width: 1152px) 440px, (min-width: 768px) 38vw, calc(100vw - 2rem)");
+        hero.setAttribute("fetchpriority", "high");
+        document.head.appendChild(hero);
+      }
     </script>
   </head>
   <body>

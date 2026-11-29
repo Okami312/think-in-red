@@ -6,6 +6,7 @@ export const CATEGORIES = [
   { slug: "mice", label: "Mice", blurb: "Wired and wireless classics" },
   { slug: "bags", label: "Bags", blurb: "Carry it all, protected" },
   { slug: "desktops", label: "Desktops", blurb: "ThinkCentre towers, SFF and Tiny PCs" },
+  { slug: "other", label: "Other", blurb: "Docks, chargers, parts and the rest" },
 ] as const
 
 export type Category = (typeof CATEGORIES)[number]["slug"]

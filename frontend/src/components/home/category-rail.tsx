@@ -59,18 +59,17 @@ export function CategoryRail({ counts }: { counts?: Record<string, number> }) {
   const track = useRef<HTMLDivElement>(null)
   const [distance, setDistance] = useState(0)
 
+  // Measured only inside ResizeObserver callbacks, which run after layout, so
+  // reading sizes there is free (reading them right after mount, or in a
+  // "resize" handler, forces a synchronous layout). The observer fires once on
+  // observe(), and again when the track or the viewport changes size.
   useEffect(() => {
     if (!pinned || !track.current) return
     const el = track.current
-    const measure = () => setDistance(Math.max(0, el.scrollWidth - window.innerWidth))
-    measure()
-    const ro = new ResizeObserver(measure)
+    const ro = new ResizeObserver(() => setDistance(Math.max(0, el.scrollWidth - window.innerWidth)))
     ro.observe(el)
-    window.addEventListener("resize", measure)
-    return () => {
-      ro.disconnect()
-      window.removeEventListener("resize", measure)
-    }
+    ro.observe(document.documentElement)
+    return () => ro.disconnect()
   }, [pinned])
 
   const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end end"] })
@@ -90,7 +89,7 @@ export function CategoryRail({ counts }: { counts?: Record<string, number> }) {
 
   const heading = (
     <div className="mx-auto w-full max-w-6xl px-4">
-      <SectionHeading index="01" eyebrow="Categories" title="Six ways in.">
+      <SectionHeading index="01" eyebrow="Categories" title="Seven ways in.">
         <Link to="/shop" className="rounded-full border px-4 py-2 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
           View All
         </Link>
@@ -125,7 +124,7 @@ export function CategoryRail({ counts }: { counts?: Record<string, number> }) {
             style={{
               scaleX: scrollYProgress,
               backgroundImage:
-                "linear-gradient(to right, var(--cat-laptops), var(--cat-monitors), var(--cat-keyboards), var(--cat-mice), var(--cat-bags), var(--cat-desktops))",
+                "linear-gradient(to right, var(--cat-laptops), var(--cat-monitors), var(--cat-keyboards), var(--cat-mice), var(--cat-bags), var(--cat-desktops), var(--cat-other))",
             }}
           />
         </div>

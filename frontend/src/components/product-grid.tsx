@@ -3,13 +3,20 @@ import { ProductCard } from "@/components/product-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Product } from "@/lib/types"
 
-export function ProductGrid({ products }: { products: Product[] }) {
+export function ProductGrid({
+  products,
+  priorityCount = 0,
+}: {
+  products: Product[]
+  /** How many leading cards are above the fold and should load their photos right away. */
+  priorityCount?: number
+}) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {/* popLayout: filtered-out cards leave while the rest glide into place */}
       <AnimatePresence mode="popLayout" initial={false}>
         {products.map((p, i) => (
-          <ProductCard key={p.id} product={p} index={i} />
+          <ProductCard key={p.id} product={p} index={i} priority={i < priorityCount} />
         ))}
       </AnimatePresence>
     </div>

@@ -1,6 +1,26 @@
-import { hasPhotos, prepareImage, productPhotos, resolveImageUrl } from "@/lib/images"
+import { hasPhotos, imageSrcSet, prepareImage, productPhotos, resolveImageUrl } from "@/lib/images"
 
 describe("image helpers", () => {
+  describe("imageSrcSet", () => {
+    it("lists the smaller copies of a static photo, then the original", () => {
+      expect(imageSrcSet("/products/t470.webp")).toBe(
+        "/products/t470-w320.webp 320w, /products/t470-w640.webp 640w, /products/t470-w1000.webp 1000w, /products/t470.webp 1400w",
+      )
+      // Only copies smaller than the original exist for smaller photos.
+      expect(imageSrcSet("/products/t480.webp")).toBe(
+        "/products/t480-w320.webp 320w, /products/t480-w640.webp 640w, /products/t480.webp 984w",
+      )
+    })
+
+    it("has nothing for tiny photos, uploads, external URLs or unknown files", () => {
+      expect(imageSrcSet("/products/thinkpad-25.webp")).toBeUndefined()
+      expect(imageSrcSet("/images/3f2b")).toBeUndefined()
+      expect(imageSrcSet("https://cdn.example.com/t470.webp")).toBeUndefined()
+      expect(imageSrcSet("/products/missing.webp")).toBeUndefined()
+      expect(imageSrcSet(null)).toBeUndefined()
+    })
+  })
+
   it("points uploaded /images/ paths at the API and leaves everything else alone", () => {
     expect(resolveImageUrl("/images/abc-123")).toBe("http://api.test/images/abc-123")
     expect(resolveImageUrl("/products/t470.webp")).toBe("/products/t470.webp")
@@ -46,9 +66,9 @@ describe("image helpers", () => {
     })
     afterEach(() => jest.restoreAllMocks())
 
-    it("scales large photos to 1600px on the long edge and converts them to WebP", async () => {
+    it("scales large photos to 1200px on the long edge and converts them to WebP", async () => {
       const out = await prepareImage(big())
-      expect(drawn).toEqual({ width: 1600, height: 1200 })
+      expect(drawn).toEqual({ width: 1200, height: 900 })
       expect(toBlobType).toBe("image/webp")
       expect(out.size).toBe(200 * 1024)
       expect(close).toHaveBeenCalled()

@@ -6,6 +6,7 @@ export const CATEGORIES = [
   'mice',
   'bags',
   'desktops',
+  'other',
 ] as const;
 
 export type Category = (typeof CATEGORIES)[number];

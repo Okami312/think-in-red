@@ -3,12 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AdminEntity } from '../admins/admin.entity/admin.entity';
+import { UserEntity } from '../users/user.entity';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AdminEntity]),
+    TypeOrmModule.forFeature([AdminEntity, UserEntity]),
     // registerAsync so JWT_SECRET is read after ConfigModule has loaded .env.
     JwtModule.registerAsync({
       inject: [ConfigService],

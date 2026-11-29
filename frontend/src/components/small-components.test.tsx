@@ -65,6 +65,27 @@ describe("ErrorState", () => {
 })
 
 describe("ProductVisual", () => {
+  it("offers the smaller copies of static photos with the slot's sizes, lazily by default", () => {
+    render(<ProductVisual category="laptops" imageUrl="/products/t470.webp" alt="T470" sizes="64px" />)
+    const img = screen.getByRole("img", { name: "T470" })
+    expect(img).toHaveAttribute("srcset", expect.stringContaining("/products/t470-w320.webp 320w"))
+    expect(img).toHaveAttribute("sizes", "64px")
+    expect(img).toHaveAttribute("loading", "lazy")
+    expect(img).not.toHaveAttribute("fetchpriority")
+  })
+
+  it("loads a priority (LCP) image right away at high priority", () => {
+    render(<ProductVisual category="laptops" imageUrl="/products/t470.webp" alt="T470" priority />)
+    const img = screen.getByRole("img", { name: "T470" })
+    expect(img).toHaveAttribute("loading", "eager")
+    expect(img).toHaveAttribute("fetchpriority", "high")
+  })
+
+  it("has no srcset for uploaded photos", () => {
+    render(<ProductVisual category="laptops" imageUrl="/images/abc" alt="Upload" />)
+    expect(screen.getByRole("img", { name: "Upload" })).not.toHaveAttribute("srcset")
+  })
+
   it("falls back to the category art when a photo fails, and retries a new URL", () => {
     const { rerender, container } = render(<ProductVisual category="mice" imageUrl="/broken.webp" alt="Mouse" />)
     fireEvent.error(screen.getByRole("img", { name: "Mouse" }))

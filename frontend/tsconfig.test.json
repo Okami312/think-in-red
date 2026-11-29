@@ -4,6 +4,7 @@
     "types": [
       "vite/client",
       "jest",
+      "node",
       "@testing-library/jest-dom"
     ],
     "noEmit": true,

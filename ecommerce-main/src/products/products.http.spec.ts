@@ -9,6 +9,7 @@ import { App } from 'supertest/types';
 import { configureApp } from '../app.setup';
 import { AdminEntity } from '../admins/admin.entity/admin.entity';
 import { AuthModule } from '../auth/auth.module';
+import { UserEntity } from '../users/user.entity';
 import { InMemoryRepository } from '../test-utils/in-memory-repository';
 import { ProductEntity } from './product.entity/product.entity';
 import { ProductsModule } from './products.module';
@@ -58,7 +59,16 @@ describe('Products & auth API (HTTP)', () => {
         password: await bcrypt.hash('admin123', 4),
       },
     ]);
-    const products = new InMemoryRepository([laptop, mouse]);
+    const users = new InMemoryRepository<{
+      id: number;
+      email: string;
+      name: string;
+      password: string;
+    }>();
+    const products = new InMemoryRepository<ProductBody & { id: number }>(
+      [laptop, mouse],
+      { seller: (p) => users.get(p.seller_id) },
+    );
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -75,6 +85,8 @@ describe('Products & auth API (HTTP)', () => {
       .useValue(products)
       .overrideProvider(getRepositoryToken(AdminEntity))
       .useValue(admins)
+      .overrideProvider(getRepositoryToken(UserEntity))
+      .useValue(users)
       .compile();
 
     app = configureApp(moduleRef.createNestApplication());
@@ -268,6 +280,150 @@ describe('Products & auth API (HTTP)', () => {
         .delete(`/products/${body<ProductBody>(created).id}`)
         .set(auth())
         .expect(404);
+    });
+  });
+  describe('user accounts and listings', () => {
+    type Session = { access_token: string; user: Record<string, unknown> };
+    const as = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const register = (name: string, email: string) =>
+      http()
+        .post('/auth/register')
+        .send({ name, email, password: 'correct horse' })
+        .expect(201)
+        .then((res) => body<Session>(res));
+
+    let bob: Session;
+    let carol: Session;
+    beforeAll(async () => {
+      bob = await register('Bob', 'Bob@Example.com ');
+      carol = await register('Carol', 'carol@example.com');
+    });
+
+    it('registers a user without exposing the password', () => {
+      expect(bob.access_token).toEqual(expect.any(String));
+      expect(bob.user.id).toEqual(expect.any(Number));
+      expect(bob.user).toEqual({
+        id: bob.user.id,
+        email: 'bob@example.com', // trimmed and lower-cased
+        name: 'Bob',
+        role: 'user',
+      });
+    });
+
+    it('rejects a duplicate email (409), a short password and a bad email (400)', async () => {
+      await http()
+        .post('/auth/register')
+        .send({
+          name: 'Bob 2',
+          email: 'BOB@example.com',
+          password: 'whatever1',
+        })
+        .expect(409);
+      const res = await http()
+        .post('/auth/register')
+        .send({ name: '', email: 'nope', password: 'short' })
+        .expect(400);
+      const messages = body<{ message: string[] }>(res).message.join(' | ');
+      expect(messages).toContain('password must be at least 8 characters');
+      expect(messages).toContain('email must be an email');
+      expect(messages).toContain('name should not be empty');
+    });
+
+    it('signs a user in, case-insensitively by email', async () => {
+      const res = await http()
+        .post('/auth/signin')
+        .send({ email: 'BOB@example.com', password: 'correct horse' })
+        .expect(200);
+      expect(body<Session>(res).user).toMatchObject({ name: 'Bob' });
+      await http()
+        .post('/auth/signin')
+        .send({ email: 'bob@example.com', password: 'wrong password' })
+        .expect(401);
+    });
+
+    it('does not let a user sign in to the admin panel', () =>
+      http()
+        .post('/auth/login')
+        .send({ email: 'bob@example.com', password: 'correct horse' })
+        .expect(401));
+
+    it('lists a product under the seller, never featured, and shows it in /products/mine', async () => {
+      const res = await http()
+        .post('/products')
+        .set(as(bob.access_token))
+        .send({ ...valid, name: 'Bob’s T480', featured: true, seller_id: 999 })
+        .expect(201);
+      const listing = body<ProductBody>(res);
+      expect(listing).toMatchObject({
+        featured: false,
+        seller_id: bob.user.id,
+        seller: { id: bob.user.id, name: 'Bob' },
+      });
+      expect(listing.seller).not.toHaveProperty('email');
+
+      const mine = await http()
+        .get('/products/mine')
+        .set(as(bob.access_token))
+        .expect(200);
+      expect(body<ProductBody[]>(mine).map((p) => p.name)).toEqual([
+        'Bob’s T480',
+      ]);
+      const carols = await http()
+        .get('/products/mine')
+        .set(as(carol.access_token))
+        .expect(200);
+      expect(body<ProductBody[]>(carols)).toEqual([]);
+      await http().get('/products/mine').expect(401);
+
+      // Public pages show who sells it.
+      const pub = await http().get(`/products/${listing.id}`).expect(200);
+      expect(body<ProductBody>(pub).seller).toEqual({
+        id: bob.user.id,
+        name: 'Bob',
+      });
+    });
+
+    it('lets only the seller (or an admin) edit and delete a listing', async () => {
+      const created = await http()
+        .post('/products')
+        .set(as(bob.access_token))
+        .send({ ...valid, name: 'Bob’s mouse', category: 'other' })
+        .expect(201);
+      const id = body<ProductBody>(created).id;
+
+      await http()
+        .put(`/products/${id}`)
+        .set(as(carol.access_token))
+        .send({ price: 1 })
+        .expect(403);
+      await http()
+        .delete(`/products/${id}`)
+        .set(as(carol.access_token))
+        .expect(403);
+
+      const edited = await http()
+        .put(`/products/${id}`)
+        .set(as(bob.access_token))
+        .send({ price: 12, featured: true })
+        .expect(200);
+      expect(edited.body).toMatchObject({ price: 12, featured: false });
+
+      // The admin moderates every listing.
+      await http().delete(`/products/${id}`).set(auth()).expect(204);
+    });
+
+    it('does not let users change the store’s own products', async () => {
+      await http()
+        .put('/products/1')
+        .set(as(bob.access_token))
+        .send({ price: 1 })
+        .expect(403);
+      await http().delete('/products/1').set(as(bob.access_token)).expect(403);
+    });
+
+    it('reports store products with a null seller', async () => {
+      const res = await http().get('/products/1').expect(200);
+      expect(res.body).toMatchObject({ seller_id: null, seller: null });
     });
   });
 });

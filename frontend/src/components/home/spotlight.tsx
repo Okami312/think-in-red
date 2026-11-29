@@ -26,6 +26,7 @@ export function Spotlight({ product }: { product: Product }) {
               category={product.category}
               imageUrl={product.image_url}
               alt={product.name}
+              sizes="(min-width: 1152px) 540px, (min-width: 768px) 46vw, 100vw"
               className="aspect-square h-full w-full rounded-3xl border md:aspect-auto"
               artClassName="w-4/5"
             />

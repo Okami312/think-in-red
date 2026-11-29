@@ -16,6 +16,7 @@
     --color-cat-keyboards: var(--cat-keyboards);
     --color-cat-mice: var(--cat-mice);
     --color-cat-bags: var(--cat-bags);
+    --color-cat-other: var(--cat-other);
     --color-success: var(--success);
     --color-warning: var(--warning);
     --color-info: var(--info);
@@ -102,6 +103,7 @@
     --cat-keyboards: oklch(0.62 0.15 65);
     --cat-mice: oklch(0.52 0.19 300);
     --cat-bags: oklch(0.54 0.14 152);
+    --cat-other: oklch(0.5 0.03 260);
     /* Status */
     --success: oklch(0.52 0.13 152);
     --warning: oklch(0.6 0.15 65);
@@ -146,6 +148,7 @@
     --cat-keyboards: oklch(0.8 0.14 75);
     --cat-mice: oklch(0.7 0.16 300);
     --cat-bags: oklch(0.74 0.14 152);
+    --cat-other: oklch(0.72 0.03 260);
     --success: oklch(0.74 0.14 152);
     --warning: oklch(0.8 0.14 75);
     --info: oklch(0.72 0.13 258);

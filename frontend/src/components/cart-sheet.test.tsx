@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { CartSheet } from "@/components/cart-sheet"
 import { useCart, type CartItem } from "@/lib/cart"
-import { makeProduct, mockMatchMedia, renderWithProviders } from "@/test/utils"
+import { makeProduct, mockMatchMedia, renderWithProviders, signInAsUser } from "@/test/utils"
 
 jest.mock("sonner", () => ({ toast: Object.assign(jest.fn(), { info: jest.fn(), success: jest.fn(), error: jest.fn() }) }))
 const toastMock = toast as unknown as jest.Mock & { info: jest.Mock }
@@ -92,8 +92,19 @@ describe("CartSheet", () => {
     expect(stored()).toHaveLength(1)
   })
 
+  it("asks guests to sign in before checking out", async () => {
+    const user = userEvent.setup()
+    renderCart([{ product: t470, quantity: 1 }])
+    await user.click(screen.getByRole("button", { name: /Cart/ }))
+    await user.click(screen.getByRole("button", { name: "Checkout" }))
+    const dialog = await screen.findByRole("dialog", { name: "Sign In" })
+    expect(dialog).toHaveTextContent("Sign in or create an account to check out.")
+    expect(toastMock.info).not.toHaveBeenCalled()
+  })
+
   it("explains that checkout isn't connected", async () => {
     const user = userEvent.setup()
+    signInAsUser()
     renderCart([{ product: t470, quantity: 1 }])
     await user.click(screen.getByRole("button", { name: /Cart/ }))
     await user.click(screen.getByRole("button", { name: "Checkout" }))

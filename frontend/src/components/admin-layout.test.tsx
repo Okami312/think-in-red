@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useLocation } from "react-router"
 import { AdminLayout } from "@/components/admin-layout"
-import { renderRoutes, signInAsAdmin } from "@/test/utils"
+import { renderRoutes, signInAsAdmin, signInAsUser } from "@/test/utils"
 
 function LoginProbe() {
   const location = useLocation()
@@ -17,6 +17,13 @@ const routes = [
 
 describe("AdminLayout", () => {
   it("sends signed-out visitors to the login page, remembering where they were going", () => {
+    renderRoutes(routes, { initialPath: "/admin" })
+    expect(screen.getByText("Login page (from /admin)")).toBeInTheDocument()
+    expect(screen.queryByText("Admin content")).not.toBeInTheDocument()
+  })
+
+  it("sends signed-in users who aren't admins to the admin sign-in too", () => {
+    signInAsUser()
     renderRoutes(routes, { initialPath: "/admin" })
     expect(screen.getByText("Login page (from /admin)")).toBeInTheDocument()
     expect(screen.queryByText("Admin content")).not.toBeInTheDocument()

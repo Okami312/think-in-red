@@ -18,7 +18,7 @@ import { MAX_IMAGE_BYTES } from './image-type';
 export class ImagesController {
   constructor(private readonly imagesService: ImagesService) {}
 
-  /** Multipart upload, one file in the "file" field. Admins only. */
+  /** Multipart upload, one file in the "file" field. Any signed-in admin or user. */
   @Post()
   @UseGuards(JwtAuthGuard)
   // Multer rejects larger files with 413 before they're buffered in memory.

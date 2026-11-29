@@ -18,7 +18,8 @@ export function AdminLayout() {
   const auth = useAuth()
   const location = useLocation()
 
-  if (!auth.isAuthenticated) {
+  // Signed-in users (buyers/sellers) aren't admins: they get the admin sign-in too.
+  if (!auth.isAdmin) {
     return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
   }
 
@@ -46,8 +47,8 @@ export function AdminLayout() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuLabel className="flex flex-col">
-                  <span>{auth.admin?.name}</span>
-                  <span className="text-xs font-normal text-muted-foreground">{auth.admin?.email}</span>
+                  <span>{auth.account?.name}</span>
+                  <span className="text-xs font-normal text-muted-foreground">{auth.account?.email}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={auth.logout}>

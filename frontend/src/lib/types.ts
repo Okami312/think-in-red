@@ -18,10 +18,23 @@ export type Product = {
   gallery: string[]
   specs: Spec[]
   featured: boolean
+  /** Who listed it; null for the store's own products. */
+  seller_id?: number | null
+  seller?: { id: number; name: string } | null
 }
 
-export type ProductInput = Omit<Product, "id">
+/** Fields sent when creating/editing; the API sets the seller from the token. */
+export type ProductInput = Omit<Product, "id" | "seller_id" | "seller">
 
 export type Admin = { id: number; email: string; name: string }
 
+export type Role = "admin" | "user"
+
+/** Whoever is signed in: an admin (manages the store) or a user (buys and sells). */
+export type Account = { id: number; email: string; name: string; role: Role }
+
+/** POST /auth/login (admins). */
 export type LoginResponse = { access_token: string; admin: Admin }
+
+/** POST /auth/signin and /auth/register (users). */
+export type SessionResponse = { access_token: string; user: Account }

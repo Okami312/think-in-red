@@ -5,12 +5,10 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { StoreLayout } from "@/components/store-layout"
 import { Toaster } from "@/components/ui/sonner"
 import { AuthProvider } from "@/lib/auth"
+import { AuthDialogProvider } from "@/lib/auth-dialog"
 import { CartProvider } from "@/lib/cart"
 import { createQueryClient } from "@/lib/query-client"
-import { NotFoundPage } from "@/pages/not-found-page"
-import { ProductPage } from "@/pages/product-page"
 import { HomePage } from "@/pages/home-page"
-import { ShopPage } from "@/pages/shop-page"
 
 const queryClient = createQueryClient()
 
@@ -18,10 +16,13 @@ const router = createBrowserRouter([
   {
     element: <StoreLayout />,
     children: [
+      // Home is in the main bundle: it's the landing page and renders the LCP.
+      // The other pages load on navigation, keeping the first download small.
       { index: true, element: <HomePage /> },
-      { path: "shop", element: <ShopPage /> },
-      { path: "products/:id", element: <ProductPage /> },
-      { path: "*", element: <NotFoundPage /> },
+      { path: "shop", lazy: async () => ({ Component: (await import("@/pages/shop-page")).ShopPage }) },
+      { path: "products/:id", lazy: async () => ({ Component: (await import("@/pages/product-page")).ProductPage }) },
+      { path: "sell", lazy: async () => ({ Component: (await import("@/pages/sell-page")).SellPage }) },
+      { path: "*", lazy: async () => ({ Component: (await import("@/pages/not-found-page")).NotFoundPage }) },
     ],
   },
   // Admin is code-split: loaded only when someone opens /admin.
@@ -45,10 +46,12 @@ export default function App() {
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <CartProvider>
-            <RouterProvider router={router} />
-            <Toaster richColors position="top-center" />
-          </CartProvider>
+          <AuthDialogProvider>
+            <CartProvider>
+              <RouterProvider router={router} />
+              <Toaster richColors position="top-center" />
+            </CartProvider>
+          </AuthDialogProvider>
         </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>

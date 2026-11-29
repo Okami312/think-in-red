@@ -4,6 +4,8 @@ import { CreateAdminsTable1710000000000 } from './migrations/1710000000000-Creat
 import { CreateProductsTable1731900000000 } from './migrations/1731900000000-CreateProductsTable';
 import { AddProductGallery1731990000000 } from './migrations/1731990000000-AddProductGallery';
 import { CreateImagesTable1732000000000 } from './migrations/1732000000000-CreateImagesTable';
+import { CreateUsersTable1733000000000 } from './migrations/1733000000000-CreateUsersTable';
+import { AddProductSeller1733000000001 } from './migrations/1733000000001-AddProductSeller';
 
 // Kept outside migrations/: TypeORM loads every file in that folder as a migration.
 
@@ -26,6 +28,13 @@ async function run(migration: MigrationInterface, dir: 'up' | 'down') {
 }
 
 describe('migrations', () => {
+  it('AddProductSeller indexes seller_id idempotently', async () => {
+    const r = await run(new AddProductSeller1733000000001(), 'up');
+    expect(r.sql()[1]).toBe(
+      'CREATE INDEX IF NOT EXISTS "IDX_products_seller_id" ON "products" ("seller_id")',
+    );
+  });
+
   const env = process.env;
   afterEach(() => {
     process.env = env;
@@ -80,6 +89,16 @@ describe('migrations', () => {
       new CreateImagesTable1732000000000(),
       /^CREATE TABLE IF NOT EXISTS "images" .*"data" BYTEA NOT NULL/,
     ],
+    [
+      'CreateUsersTable',
+      new CreateUsersTable1733000000000(),
+      /^CREATE TABLE IF NOT EXISTS "users" .*"email" VARCHAR\(255\) NOT NULL UNIQUE/,
+    ],
+    [
+      'AddProductSeller',
+      new AddProductSeller1733000000001(),
+      /^ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "seller_id" INTEGER REFERENCES "users"\("id"\) ON DELETE CASCADE/,
+    ],
   ])(
     '%s is safe to run after synchronize already created the schema',
     async (_name, migration, expected) => {
@@ -103,6 +122,16 @@ describe('migrations', () => {
       'CreateImagesTable',
       new CreateImagesTable1732000000000(),
       'DROP TABLE "images"',
+    ],
+    [
+      'CreateUsersTable',
+      new CreateUsersTable1733000000000(),
+      'DROP TABLE "users"',
+    ],
+    [
+      'AddProductSeller',
+      new AddProductSeller1733000000001(),
+      'ALTER TABLE "products" DROP COLUMN "seller_id"',
     ],
   ])('%s reverts cleanly', async (_name, migration, expected) => {
     const r = await run(migration, 'down');

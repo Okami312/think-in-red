@@ -35,6 +35,62 @@ describe("SplitText as used by the app", () => {
     expect(screen.getByText("01 — Categories")).toBeInTheDocument()
   })
 
+  describe("revealing on scroll ('view')", () => {
+    type Entry = Partial<IntersectionObserverEntry>
+    let report: (entry: Entry) => void
+    let options: IntersectionObserverInit | undefined
+    const disconnect = jest.fn()
+    const original = globalThis.IntersectionObserver
+    beforeEach(() => {
+      disconnect.mockClear()
+      options = undefined
+      globalThis.IntersectionObserver = class {
+        constructor(cb: IntersectionObserverCallback, init?: IntersectionObserverInit) {
+          options = init
+          report = (entry) => cb([entry as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+        }
+        observe() {}
+        disconnect = disconnect
+        unobserve() {}
+        takeRecords() {
+          return []
+        }
+      } as unknown as typeof IntersectionObserver
+    })
+    afterEach(() => {
+      globalThis.IntersectionObserver = original
+    })
+
+    const words = (el: HTMLElement) =>
+      [...el.querySelectorAll<HTMLElement>(".split-word")].filter((n) => n.textContent!.trim())
+    const moved = (el: HTMLElement) => words(el).some((w) => w.style.transform && !/translate\(0%?, 0%?\)|none/.test(w.style.transform))
+
+    it("waits for the IntersectionObserver (no ScrollTrigger measuring on mount), then plays", async () => {
+      mm = mockMatchMedia()
+      const { container } = render(
+        <SplitText text="Seven ways in." splitType="words" trigger="view" rootMargin="-60px" from={{ yPercent: 110 }} to={{ yPercent: 0 }} />,
+      )
+      const el = container.firstElementChild as HTMLElement
+      await waitFor(() => expect(el.style.visibility).not.toBe("hidden"))
+      expect(options).toMatchObject({ rootMargin: "0px 0px -60px 0px", threshold: 0.1 })
+      // Held hidden below the fold…
+      report({ isIntersecting: false, boundingClientRect: { bottom: 2000 } as DOMRect })
+      expect(disconnect).not.toHaveBeenCalled()
+      expect(moved(el)).toBe(true)
+      // …until it scrolls into view; then the observer is done.
+      act(() => report({ isIntersecting: true }))
+      expect(disconnect).toHaveBeenCalled()
+    })
+
+    it("plays straight away when the page opens already scrolled past it", async () => {
+      mm = mockMatchMedia()
+      render(<SplitText text="Seven ways in." splitType="words" trigger="view" from={{ yPercent: 110 }} to={{ yPercent: 0 }} />)
+      await waitFor(() => expect(options).toBeDefined())
+      act(() => report({ isIntersecting: false, boundingClientRect: { bottom: -50 } as DOMRect }))
+      expect(disconnect).toHaveBeenCalled()
+    })
+  })
+
   it("shows text at once for reduced motion, and reports it's done", () => {
     mm = mockMatchMedia({ "(prefers-reduced-motion: reduce)": true })
     const onDone = jest.fn()

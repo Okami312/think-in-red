@@ -14,11 +14,13 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import { useRequireAccount } from "@/lib/auth-dialog"
 import { useCart } from "@/lib/cart"
 import { formatPrice } from "@/lib/format"
 
 export function CartSheet() {
   const cart = useCart()
+  const requireAccount = useRequireAccount()
 
   // Feedback: bump the count badge when something is added (WAAPI, interruptible).
   const badgeRef = useRef<HTMLSpanElement>(null)
@@ -88,7 +90,7 @@ export function CartSheet() {
           <ul className="flex-1 space-y-4 overflow-y-auto px-4">
             {cart.items.map(({ product, quantity }) => (
               <li key={product.id} className="flex gap-3">
-                <ProductVisual category={product.category} imageUrl={product.image_url} className="size-16 shrink-0 rounded-md" />
+                <ProductVisual category={product.category} imageUrl={product.image_url} sizes="64px" className="size-16 shrink-0 rounded-md" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <Link to={`/products/${product.id}`} className="truncate text-sm font-medium hover:underline">
@@ -144,7 +146,12 @@ export function CartSheet() {
             ))}
             <Button
               size="lg"
-              onClick={() => toast.info("Checkout isn’t connected yet — this portfolio demo has no orders API.")}
+              onClick={() =>
+                requireAccount(
+                  () => toast.info("Checkout isn’t connected yet — this portfolio demo has no orders API."),
+                  "Sign in or create an account to check out.",
+                )
+              }
             >
               Checkout
             </Button>

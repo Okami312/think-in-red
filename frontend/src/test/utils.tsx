@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router"
 import { ThemeProvider } from "@/components/theme-provider"
 import { AuthProvider } from "@/lib/auth"
+import { AuthDialogProvider } from "@/lib/auth-dialog"
 import { CartProvider } from "@/lib/cart"
 import type { Product } from "@/lib/types"
 
@@ -15,9 +16,11 @@ export function renderRoutes(routes: RouteObject[], { initialPath = "/" } = {}) 
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <CartProvider>
-            <RouterProvider router={router} />
-          </CartProvider>
+          <AuthDialogProvider>
+            <CartProvider>
+              <RouterProvider router={router} />
+            </CartProvider>
+          </AuthDialogProvider>
         </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>,
@@ -78,7 +81,20 @@ export function signInAsAdmin(): string {
   const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "")
   const token = `${b64({ alg: "HS256" })}.${b64({ sub: 1, exp: Date.now() / 1000 + 3600 })}.sig`
   localStorage.setItem("ecommerce.token", token)
-  localStorage.setItem("ecommerce.admin", JSON.stringify({ id: 1, email: "admin@example.com", name: "Admin User" }))
+  localStorage.setItem("ecommerce.account", JSON.stringify({ id: 1, email: "admin@example.com", name: "Admin User", role: "admin" }))
+  return token
+}
+
+/** Stores a signed-in user (buyer/seller) session. Returns the token. */
+export function signInAsUser(user: { id?: number; name?: string; email?: string } = {}): string {
+  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "")
+  const id = user.id ?? 7
+  const token = `${b64({ alg: "HS256" })}.${b64({ sub: id, role: "user", exp: Date.now() / 1000 + 3600 })}.sig`
+  localStorage.setItem("ecommerce.token", token)
+  localStorage.setItem(
+    "ecommerce.account",
+    JSON.stringify({ id, email: user.email ?? "bob@example.com", name: user.name ?? "Bob Seller", role: "user" }),
+  )
   return token
 }
 

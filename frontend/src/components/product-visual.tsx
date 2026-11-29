@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { ProductArt } from "@/components/product-art"
 import { categoryStyle } from "@/lib/categories"
-import { resolveImageUrl } from "@/lib/images"
+import { imageSrcSet, resolveImageUrl } from "@/lib/images"
 import { cn } from "@/lib/utils"
 
 /**
@@ -16,6 +16,8 @@ export function ProductVisual({
   artClassName,
   animated,
   imageClassName,
+  sizes,
+  priority = false,
 }: {
   category: string
   imageUrl?: string | null
@@ -24,6 +26,16 @@ export function ProductVisual({
   artClassName?: string
   animated?: boolean
   imageClassName?: string
+  /**
+   * How wide the image is drawn, as an <img sizes> value (e.g. "64px"), so the
+   * browser picks the smallest copy from the srcset that still looks sharp.
+   */
+  sizes?: string
+  /**
+   * The page's main image (likely its LCP): load it immediately at high
+   * priority instead of lazily.
+   */
+  priority?: boolean
 }) {
   // Remember which URL failed, so a new URL gets a fresh attempt.
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
@@ -47,10 +59,14 @@ export function ProductVisual({
       {showImage ? (
         <img
           src={src}
+          srcSet={imageSrcSet(imageUrl)}
+          sizes={sizes}
           alt={alt}
           width={800}
           height={600}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          decoding="async"
           onError={() => setFailedUrl(src)}
           className={cn("size-full object-contain p-[7%] drop-shadow-2xl", imageClassName)}
         />

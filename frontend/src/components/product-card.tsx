@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { AvailabilityBadge } from "@/components/availability-badge"
 import { ProductVisual } from "@/components/product-visual"
 import { Button } from "@/components/ui/button"
+import { useRequireAccount } from "@/lib/auth-dialog"
 import { useCart } from "@/lib/cart"
 import { categoryLabel, categoryStyle } from "@/lib/categories"
 import { formatPrice, getAvailability } from "@/lib/format"
@@ -15,12 +16,16 @@ export function ProductCard({
   product,
   index = 0,
   ref,
+  priority = false,
 }: {
   product: Product
   index?: number
   ref?: React.Ref<HTMLElement>
+  /** Above the fold: load the photo right away (see ProductVisual). */
+  priority?: boolean
 }) {
   const cart = useCart()
+  const requireAccount = useRequireAccount()
   const canBuy = getAvailability(product).status === "available"
   const keySpecs = product.specs.slice(0, 2).map((s) => s.value).join(" · ")
 
@@ -42,6 +47,9 @@ export function ProductCard({
         category={product.category}
         imageUrl={product.image_url}
         alt={product.name}
+        // Matches ProductGrid's columns inside the 72rem page width.
+        sizes="(min-width: 1280px) 270px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+        priority={priority}
         className="aspect-4/3 border-b"
         artClassName="transition-transform duration-700 ease-(--ease-out) group-hover:scale-110"
       />
@@ -70,10 +78,12 @@ export function ProductCard({
             disabled={!canBuy}
             aria-label={`Add ${product.name} to cart`}
             className="relative z-10"
-            onClick={() => {
-              cart.add(product)
-              toast.success(`Added ${product.name} to cart`)
-            }}
+            onClick={() =>
+              requireAccount(() => {
+                cart.add(product)
+                toast.success(`Added ${product.name} to cart`)
+              }, "Sign in or create an account to buy.")
+            }
           >
             <PlusIcon />
           </Button>

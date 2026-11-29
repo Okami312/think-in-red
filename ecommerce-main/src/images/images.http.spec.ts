@@ -8,6 +8,7 @@ import * as request from 'supertest';
 import { App } from 'supertest/types';
 import { configureApp } from '../app.setup';
 import { AdminEntity } from '../admins/admin.entity/admin.entity';
+import { UserEntity } from '../users/user.entity';
 import { AuthModule } from '../auth/auth.module';
 import { InMemoryRepository } from '../test-utils/in-memory-repository';
 import { ImageEntity } from './image.entity';
@@ -70,6 +71,8 @@ describe('Images API (HTTP)', () => {
       .useValue(imageRepo())
       .overrideProvider(getRepositoryToken(AdminEntity))
       .useValue(admins)
+      .overrideProvider(getRepositoryToken(UserEntity))
+      .useValue(new InMemoryRepository())
       .compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();

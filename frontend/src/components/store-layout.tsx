@@ -2,6 +2,7 @@ import { MenuIcon } from "lucide-react"
 import { motion, useMotionValueEvent, useScroll } from "motion/react"
 import { useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from "react-router"
+import { AccountMenu } from "@/components/account-menu"
 import { CartSheet } from "@/components/cart-sheet"
 import { SmoothScroll } from "@/components/smooth-scroll"
 import { Logo } from "@/components/logo"
@@ -102,6 +103,9 @@ export function StoreLayout() {
                   Shop All
                 </NavLink>
                 <CategoryNav className="flex flex-col" onNavigate={() => setMenuOpen(false)} />
+                <NavLink to="/sell" onClick={() => setMenuOpen(false)} className="mt-2 rounded-md border-t px-2.5 py-1.5 pt-3 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                  Sell an Item
+                </NavLink>
               </div>
             </SheetContent>
           </Sheet>
@@ -113,8 +117,12 @@ export function StoreLayout() {
             <Button variant="ghost" size="sm" className="hidden rounded-full sm:inline-flex" asChild>
               <Link to="/shop">Shop All</Link>
             </Button>
+            <Button variant="ghost" size="sm" className="hidden rounded-full sm:inline-flex" asChild>
+              <Link to="/sell">Sell</Link>
+            </Button>
             <ThemeToggle />
             <CartSheet />
+            <AccountMenu />
           </div>
         </div>
       </motion.header>
@@ -151,6 +159,11 @@ export function StoreLayout() {
           <div>
             <h2 className="mb-3 text-sm font-medium">Project</h2>
             <ul className="space-y-2 text-sm text-muted-foreground">
+              <li>
+                <Link to="/sell" className="hover:text-foreground">
+                  Sell Your Gear
+                </Link>
+              </li>
               <li>
                 <Link to="/admin" className="hover:text-foreground">
                   Admin Panel

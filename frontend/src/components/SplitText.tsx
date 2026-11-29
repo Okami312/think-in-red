@@ -2,11 +2,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText as GSAPSplitText } from 'gsap/SplitText';
 import { useGSAP } from '@gsap/react';
 
-gsap.registerPlugin(ScrollTrigger, GSAPSplitText, useGSAP);
+// Local change from the React Bits original: 'view' uses an IntersectionObserver
+// instead of GSAP ScrollTrigger, and layout/style reads are kept out of the
+// mount path, so mounting headings doesn't force synchronous reflows
+// (splitting one heading = DOM write, ScrollTrigger measuring the next = read).
+gsap.registerPlugin(GSAPSplitText, useGSAP);
 
 export type SplitTextEffect = 'rise' | 'fade' | 'blur' | 'flip' | 'pop' | 'skew' | 'wave';
 
@@ -136,7 +139,6 @@ const SplitText = ({
     () => {
       const el = ref.current;
       if (!el || !text || !fontsLoaded) return;
-      el.getBoundingClientRect();
       if (!fontsAreLoaded()) {
         setFontsLoaded(false);
         return;
@@ -154,29 +156,26 @@ const SplitText = ({
         return;
       }
 
-      const startPct = (1 - threshold) * 100;
-      const marginMatch = /^(-?\d+(?:\.\d+)?)(px|em|rem|%)?$/.exec(rootMargin);
-      const marginValue = marginMatch ? parseFloat(marginMatch[1]) : 0;
-      const marginUnit = marginMatch ? marginMatch[2] || 'px' : 'px';
-      const sign =
-        marginValue === 0
-          ? ''
-          : marginValue < 0
-            ? `-=${Math.abs(marginValue)}${marginUnit}`
-            : `+=${marginValue}${marginUnit}`;
-      const start = `top ${startPct}%${sign}`;
+      // IntersectionObserver margins accept px or %; the bottom edge is what matters
+      // for "reveal as it scrolls up into view".
+      const bottomMargin = /^-?\d+(\.\d+)?(px|%)$/.test(rootMargin) ? rootMargin : '0px';
       const unit: 'chars' | 'words' | 'lines' = splitType.includes('chars')
         ? 'chars'
         : splitType.includes('words')
           ? 'words'
           : 'lines';
 
-      const em = parseFloat(getComputedStyle(el).fontSize) || 16;
+      // Computed style is read once, up front (before splitting writes to the
+      // DOM), and only what's needed: reading it after a write forces a recalc.
+      let emCache: number | undefined;
+      const getEm = () => (emCache ??= parseFloat(getComputedStyle(el).fontSize) || 16);
+      let colorCache: string | undefined = liveRef.current.accentColor ? getComputedStyle(el).color : undefined;
+      const settledColor = () => (colorCache ??= getComputedStyle(el).color);
       const custom = from !== undefined || to !== undefined;
-      const look = getEffect(effect, em);
-      const fromVars: gsap.TweenVars = custom ? { ...(from || DEFAULT_FROM) } : look.from;
-      const toVars: gsap.TweenVars = custom ? { ...(to || DEFAULT_TO) } : look.to;
-      const easing = ease || (custom ? 'power3.out' : look.ease);
+      const look = custom ? null : getEffect(effect, getEm());
+      const fromVars: gsap.TweenVars = look ? look.from : { ...(from || DEFAULT_FROM) };
+      const toVars: gsap.TweenVars = look ? look.to : { ...(to || DEFAULT_TO) };
+      const easing = ease || (look ? look.ease : 'power3.out');
       const settle = custom ? 'willChange' : 'transform,filter,willChange';
       const exit = Math.max(0.35, duration * 0.55);
 
@@ -190,7 +189,7 @@ const SplitText = ({
       let raf = 0;
       let last = 0;
       let centers: { x: number; y: number }[] | null = null;
-      const lift = em * 0.2;
+      let io: IntersectionObserver | null = null;
       const springs: Spring[] = [];
       const kicks: Kick[] = [];
       const pointer = { x: 0, y: 0, inside: false };
@@ -209,7 +208,7 @@ const SplitText = ({
             pieces,
             { color: accent },
             {
-              color: getComputedStyle(el).color,
+              color: settledColor(),
               duration: duration * 0.7,
               ease: 'power1.inOut',
               stagger: order,
@@ -271,6 +270,8 @@ const SplitText = ({
         const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
         last = now;
         const spots = liveRef.current.hoverEffect === 'lift' && pointer.inside && revealed ? centers : null;
+        const em = getEm();
+        const lift = em * 0.2;
         const radius = em * 1.15;
         let moving = false;
         for (let k = kicks.length - 1; k >= 0; k--) {
@@ -322,6 +323,7 @@ const SplitText = ({
         if (live.hoverEffect === 'none') return;
         measure();
         if (live.hoverEffect === 'wave') {
+          const em = getEm();
           const now = performance.now();
           const speed = em * 9;
           const velocity = (em * 0.16) / KICK;
@@ -371,10 +373,8 @@ const SplitText = ({
           }
           if (revealed) return undefined;
           intro = reveal(true, {
-            scrollTrigger:
-              trigger === 'load'
-                ? undefined
-                : { trigger: el, start, once: true, fastScrollEnd: true, anticipatePin: 0.4 },
+            // 'view': held at the start until the IntersectionObserver below plays it.
+            paused: trigger !== 'load',
             onComplete: () => {
               revealed = true;
               intro = null;
@@ -390,6 +390,21 @@ const SplitText = ({
       setReady(true);
       if (revealed) queue();
 
+      if (trigger !== 'load' && !revealed) {
+        io = new IntersectionObserver(
+          ([entry]) => {
+            // Play on scrolling into view, or straight away if the page opened
+            // already scrolled past it (e.g. a restored scroll position).
+            if (!entry.isIntersecting && !(entry.boundingClientRect?.bottom < 0)) return;
+            io?.disconnect();
+            io = null;
+            intro?.play();
+          },
+          { rootMargin: `0px 0px ${bottomMargin} 0px`, threshold }
+        );
+        io.observe(el);
+      }
+
       el.addEventListener('pointerenter', onEnter);
       el.addEventListener('pointermove', onMove);
       el.addEventListener('pointerleave', onLeave);
@@ -397,6 +412,7 @@ const SplitText = ({
 
       return () => {
         cancelAnimationFrame(raf);
+        io?.disconnect();
         queued?.kill();
         busy?.kill();
         el.removeEventListener('pointerenter', onEnter);
@@ -405,9 +421,6 @@ const SplitText = ({
         el.removeEventListener('click', onClick);
         movers.forEach(node => {
           node.style.translate = '';
-        });
-        ScrollTrigger.getAll().forEach(st => {
-          if (st.trigger === el) st.kill();
         });
         splitInstance.revert();
       };

@@ -3,8 +3,12 @@ import {
   PrimaryGeneratedColumn,
   Column,
   DeleteDateColumn,
+  Index,
+  JoinColumn,
+  ManyToOne,
   ValueTransformer,
 } from 'typeorm';
+import { UserEntity } from '../../users/user.entity';
 
 // Postgres returns DECIMAL as a string to avoid precision loss; prices fit
 // comfortably in a JS number, so expose them as numbers to API clients.
@@ -63,6 +67,17 @@ export class ProductEntity {
 
   @Column({ type: 'boolean', default: false })
   featured: boolean;
+
+  /** The user who listed it; null for the store's own products (added by an admin). */
+  @Index('IDX_products_seller_id')
+  @Column({ type: 'int', nullable: true })
+  seller_id: number | null;
+
+  // Only loaded when asked for (relations: { seller: true }); never sent as-is,
+  // ProductsService reduces it to { id, name } so emails don't leak.
+  @ManyToOne(() => UserEntity, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'seller_id' })
+  seller?: UserEntity | null;
 
   @DeleteDateColumn({ select: false })
   deleted_at: Date | null;

@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AdminEntity } from '../admins/admin.entity/admin.entity';
+import { UserEntity } from '../users/user.entity';
 import { AuthModule } from './auth.module';
 
 /** Compiles AuthModule with the given environment (no .env file, no database). */
@@ -19,6 +20,8 @@ function compile(env: Record<string, string>) {
     ],
   })
     .overrideProvider(getRepositoryToken(AdminEntity))
+    .useValue({})
+    .overrideProvider(getRepositoryToken(UserEntity))
     .useValue({})
     .compile();
 }

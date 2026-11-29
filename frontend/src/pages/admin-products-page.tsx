@@ -85,7 +85,7 @@ export function AdminProductsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Products</h1>
-          <p className="text-sm text-muted-foreground">Create, edit and remove products in the store.</p>
+          <p className="text-sm text-muted-foreground">Create, edit and remove products in the store, including users' listings.</p>
         </div>
         <Button onClick={openCreate}>
           <PlusIcon data-icon="inline-start" />
@@ -202,6 +202,7 @@ export function AdminProductsPage() {
                           <ProductVisual
                             category={p.category}
                             imageUrl={p.image_url}
+                            sizes="48px"
                             className="h-9 w-12 shrink-0 rounded-md border"
                             artClassName="w-4/5"
                           />
@@ -219,6 +220,7 @@ export function AdminProductsPage() {
                             <span style={categoryStyle(p.category)} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                               <span className="size-1.5 rounded-full bg-(--accent)" aria-hidden />
                               {categoryLabel(p.category)}
+                              {p.seller && <span className="truncate">· listed by {p.seller.name}</span>}
                             </span>
                           </div>
                         </div>

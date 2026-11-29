@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { ProductPage } from "@/pages/product-page"
 import type { Product } from "@/lib/types"
-import { jsonResponse, makeProduct, mockFetch, renderRoutes } from "@/test/utils"
+import { jsonResponse, makeProduct, mockFetch, renderRoutes, signInAsUser } from "@/test/utils"
 
 jest.mock("sonner", () => ({ toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn(), info: jest.fn() }) }))
 
@@ -58,6 +58,18 @@ describe("ProductPage", () => {
     expect(await screen.findByRole("img", { name: "ThinkPad T470 — image 3" })).toHaveAttribute("src", "http://api.test/images/up-1")
   })
 
+  it("loads the main photo right away (it's the LCP) and thumbnails at thumbnail size", async () => {
+    renderProduct("/products/1")
+    const main = await screen.findByRole("img", { name: "ThinkPad T470" })
+    expect(main).toHaveAttribute("loading", "eager")
+    expect(main).toHaveAttribute("fetchpriority", "high")
+    const thumbs = screen.getByRole("group", { name: "Product images" })
+    // Thumbnails are decorative (alt=""), so query the elements directly.
+    const thumbImages = thumbs.querySelectorAll("img")
+    expect(thumbImages).toHaveLength(3)
+    thumbImages.forEach((img) => expect(img).toHaveAttribute("sizes", "80px"))
+  })
+
   it("hides the thumbnail strip with fewer than two photos", async () => {
     renderProduct("/products/2")
     await screen.findByRole("heading", { level: 1, name: "Laptop 2" })
@@ -66,6 +78,7 @@ describe("ProductPage", () => {
 
   it("adds the chosen quantity to the cart, capped at what's in stock", async () => {
     const user = userEvent.setup()
+    signInAsUser()
     renderProduct("/products/1")
     await screen.findByRole("heading", { level: 1 })
     const plus = screen.getByRole("button", { name: "Increase quantity" })
@@ -123,5 +136,89 @@ describe("ProductPage", () => {
     fail = false
     await user.click(screen.getByRole("button", { name: /Try again/i }))
     expect(await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })).toBeInTheDocument()
+  })
+  it("names the seller, or the store for its own products", async () => {
+    renderProduct("/products/1", [makeProduct({ id: 1, seller_id: 7, seller: { id: 7, name: "Bob Seller" } })])
+    expect(await screen.findByText("Bob Seller")).toBeInTheDocument()
+    expect(screen.getByText(/Sold by/)).toBeInTheDocument()
+  })
+
+  it("shows the store as the seller of its own products", async () => {
+    renderProduct("/products/2")
+    await screen.findByRole("heading", { level: 1, name: "Laptop 2" })
+    expect(screen.getByText(/Sold by/)).toHaveTextContent("Sold by ThinkInRed")
+  })
+
+  it("asks guests to sign in before adding to the cart", async () => {
+    const user = userEvent.setup()
+    renderProduct("/products/1")
+    await screen.findByRole("heading", { level: 1 })
+    await user.click(screen.getByRole("button", { name: "Add to Cart" }))
+    expect(await screen.findByRole("dialog", { name: "Sign In" })).toHaveTextContent("Sign in or create an account to buy.")
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(localStorage.getItem("ecommerce.cart")).toBe("[]")
+  })
+
+  describe("guest view limit", () => {
+    const viewed = () => JSON.parse(localStorage.getItem("ecommerce.viewed") ?? "[]")
+
+    it("counts each product once and says how many free views are left", async () => {
+      renderProduct("/products/1")
+      await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })
+      expect(screen.getByText(/4 free product views left\./)).toBeInTheDocument()
+      expect(viewed()).toEqual([1])
+    })
+
+    it("doesn't count a product the guest has already seen", async () => {
+      localStorage.setItem("ecommerce.viewed", JSON.stringify([1, 2, 3, 4, 5]))
+      renderProduct("/products/3")
+      await screen.findByRole("heading", { level: 1, name: "Laptop 3" })
+      expect(screen.getByText(/This is your last free product view\./)).toBeInTheDocument()
+      expect(viewed()).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it("after five products, hides the details and opens the sign-in modal", async () => {
+      localStorage.setItem("ecommerce.viewed", JSON.stringify([2, 3, 4, 5, 6]))
+      renderProduct("/products/1")
+      const dialog = await screen.findByRole("dialog", { name: "Sign In" })
+      expect(dialog).toHaveTextContent("You've viewed 5 products.")
+      // The open modal hides the page behind it from assistive tech, hence `hidden: true`.
+      expect(screen.getByRole("heading", { name: "Sign in to keep browsing", hidden: true })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Add to Cart", hidden: true })).not.toBeInTheDocument()
+      expect(viewed()).toEqual([2, 3, 4, 5, 6])
+    })
+
+    it("lets the guest keep browsing once they sign in from the modal", async () => {
+      const user = userEvent.setup()
+      localStorage.setItem("ecommerce.viewed", JSON.stringify([2, 3, 4, 5, 6]))
+      renderProduct("/products/1")
+      await screen.findByRole("dialog", { name: "Sign In" })
+      const fetchMock = globalThis.fetch as jest.Mock
+      const products = fetchMock.getMockImplementation()!
+      fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+        String(url).endsWith("/auth/signin")
+          ? jsonResponse({ access_token: "a.eyJleHAiOjk5OTk5OTk5OTl9.b", user: { id: 7, email: "b@x.io", name: "Bob", role: "user" } })
+          : products(url, init),
+      )
+      await user.type(screen.getByLabelText("Email"), "b@x.io")
+      await user.type(screen.getByLabelText("Password"), "correct horse")
+      await user.click(screen.getByRole("button", { name: "Sign In" }))
+      expect(await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })).toBeInTheDocument()
+      expect(screen.queryByText(/free product view/)).not.toBeInTheDocument()
+    })
+
+    it("doesn't apply to signed-in visitors", async () => {
+      signInAsUser()
+      localStorage.setItem("ecommerce.viewed", JSON.stringify([2, 3, 4, 5, 6]))
+      renderProduct("/products/1")
+      expect(await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })).toBeInTheDocument()
+      expect(screen.queryByText(/free product view/)).not.toBeInTheDocument()
+    })
+
+    it("doesn't count pages that weren't found", async () => {
+      renderProduct("/products/99")
+      await screen.findByRole("heading", { name: "Page Not Found" })
+      expect(viewed()).toEqual([])
+    })
   })
 })

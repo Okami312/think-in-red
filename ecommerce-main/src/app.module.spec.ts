@@ -46,6 +46,7 @@ describe('AppModule', () => {
       'admins',
       'images',
       'products',
+      'users',
     ]);
   });
 

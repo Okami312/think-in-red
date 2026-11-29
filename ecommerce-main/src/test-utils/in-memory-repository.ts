@@ -4,13 +4,24 @@
  */
 type Row = { id: number; deleted_at?: Date | null; [key: string]: unknown };
 type Where = Record<string, unknown>;
+type Options = { where?: Where; relations?: Record<string, boolean> };
+/** Resolves a relation for a row, e.g. { seller: (p) => users.get(p.seller_id) }. */
+type Joins<T> = Record<string, (row: T) => unknown>;
 
 export class InMemoryRepository<T extends Row> {
   private rows: T[] = [];
   private nextId = 1;
 
-  constructor(seed: Omit<T, 'id'>[] = []) {
+  constructor(
+    seed: Omit<T, 'id'>[] = [],
+    private joins: Joins<T> = {},
+  ) {
     seed.forEach((r) => this.insert(r));
+  }
+
+  /** Synchronous lookup, handy as another repository's join. */
+  get(id: unknown): T | null {
+    return this.rows.find((r) => r.id === id) ?? null;
   }
 
   insert(data: Omit<T, 'id'>): T {
@@ -27,17 +38,25 @@ export class InMemoryRepository<T extends Row> {
     return Object.entries(where).every(([k, v]) => row[k] === v);
   }
 
-  find(options: { where?: Where } = {}): Promise<T[]> {
+  private copy(row: T, relations: Options['relations'] = {}): T {
+    const out: Record<string, unknown> = { ...row };
+    for (const [name, wanted] of Object.entries(relations)) {
+      if (wanted && this.joins[name]) out[name] = this.joins[name](row);
+    }
+    return out as T;
+  }
+
+  find(options: Options = {}): Promise<T[]> {
     return Promise.resolve(
       this.live()
         .filter((r) => this.matches(r, options.where))
-        .map((r) => ({ ...r })),
+        .map((r) => this.copy(r, options.relations)),
     );
   }
 
-  findOne(options: { where: Where }): Promise<T | null> {
+  findOne(options: Options & { where: Where }): Promise<T | null> {
     const row = this.live().find((r) => this.matches(r, options.where));
-    return Promise.resolve(row ? { ...row } : null);
+    return Promise.resolve(row ? this.copy(row, options.relations) : null);
   }
 
   create(data: Partial<T>): T {

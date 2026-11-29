@@ -173,7 +173,8 @@ export function ShopPage() {
             {visible.length} product{visible.length === 1 ? "" : "s"}
           </p>
           {/* keyed by category: switching category replays the entrance; typing doesn't */}
-          <ProductGrid key={category ?? "all"} products={visible} />
+          {/* The first row (4 cards on wide screens) is what's on screen at load. */}
+          <ProductGrid key={category ?? "all"} products={visible} priorityCount={4} />
         </>
       )}
     </div>

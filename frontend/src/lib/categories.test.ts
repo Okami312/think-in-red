@@ -1,8 +1,8 @@
 import { CATEGORIES, categoryLabel, categoryStyle, isCategory } from "@/lib/categories"
 
 describe("categories", () => {
-  it("has the six shop categories", () => {
-    expect(CATEGORIES.map((c) => c.slug)).toEqual(["laptops", "monitors", "keyboards", "mice", "bags", "desktops"])
+  it("has the seven shop categories, with a catch-all last", () => {
+    expect(CATEGORIES.map((c) => c.slug)).toEqual(["laptops", "monitors", "keyboards", "mice", "bags", "desktops", "other"])
   })
 
   it("recognises valid slugs only", () => {

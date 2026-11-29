@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 function contextWith(authorization?: string) {
-  const request: { headers: Record<string, string>; admin?: unknown } = {
+  const request: { headers: Record<string, string>; actor?: unknown } = {
     headers: authorization ? { authorization } : {},
   };
   const context = {
@@ -43,11 +43,19 @@ describe('JwtAuthGuard', () => {
     ).rejects.toThrow(UnauthorizedException);
   });
 
-  it('accepts a valid token and attaches the payload to the request', async () => {
+  it('accepts a valid token and attaches the actor to the request', async () => {
     const { context, request } = contextWith(
-      `Bearer ${jwt.sign({ sub: 1, email: 'a@b.c' })}`,
+      `Bearer ${jwt.sign({ sub: 7, email: 'a@b.c', role: 'user' })}`,
     );
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(request.admin).toMatchObject({ sub: 1, email: 'a@b.c' });
+    expect(request.actor).toEqual({ id: 7, email: 'a@b.c', role: 'user' });
+  });
+
+  it('treats a token without a role (issued before accounts existed) as an admin', async () => {
+    const { context, request } = contextWith(
+      `Bearer ${jwt.sign({ sub: 1, email: 'admin@example.com' })}`,
+    );
+    await guard.canActivate(context);
+    expect(request.actor).toMatchObject({ id: 1, role: 'admin' });
   });
 });
