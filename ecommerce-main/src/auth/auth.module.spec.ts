@@ -6,14 +6,18 @@ import { AdminEntity } from '../admins/admin.entity/admin.entity';
 import { UserEntity } from '../users/user.entity';
 import { AuthModule } from './auth.module';
 
-/** Compiles AuthModule with the given environment (no .env file, no database). */
+/**
+ * Compiles AuthModule with exactly the given environment: no .env file, no
+ * database, and no real process.env (CI sets JWT_SECRET, which ConfigService
+ * would otherwise prefer over these values).
+ */
 function compile(env: Record<string, string>) {
   return Test.createTestingModule({
     imports: [
       ConfigModule.forRoot({
         isGlobal: true,
         ignoreEnvFile: true,
-        ignoreEnvVars: true,
+        skipProcessEnv: true,
         load: [() => env],
       }),
       AuthModule,
