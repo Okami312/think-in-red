@@ -16,9 +16,11 @@ It's a full-stack portfolio project: a NestJS + PostgreSQL API, and a React stor
 - [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
+- [Architecture](docs/ARCHITECTURE.md)
 - [Getting started](#getting-started)
 - [Scripts](#scripts)
 - [API](#api)
+- [CI](#ci)
 - [Deployment](#deployment)
 - [Credits & legal](#credits--legal)
 
@@ -98,15 +100,31 @@ It's a full-stack portfolio project: a NestJS + PostgreSQL API, and a React stor
 │       ├── components/ui/   # shadcn/ui components
 │       ├── lib/             # API client, auth, cart, categories, formatting
 │       └── pages/           # routes
-├── docs/screenshots/        # images used in this README
+├── docs/
+│   ├── ARCHITECTURE.md      # how the pieces fit together, hosting, CI/CD
+│   └── screenshots/         # images used in this README
+├── .github/workflows/ci.yml # CI: lint, types, Jest, migrations, Docker image
+├── docker-compose.yml       # local Postgres (+ the API image with --profile api)
+├── render.yaml              # Render Blueprint for the API
 └── ecommerce.json           # Postman collection
 ```
 
 ## Getting started
 
-**Prerequisites:** Node.js 22+, npm, and PostgreSQL 14+.
+**Prerequisites:** Node.js 22+ (CI uses the version in `.nvmrc`), npm, and either Docker or PostgreSQL 14+.
 
 ### 1. Database
+
+With Docker:
+
+```bash
+docker compose up -d   # Postgres 17 on :5432 with the .env.example credentials
+```
+
+Port 5432 already taken by a local Postgres? Run `POSTGRES_PORT=5433 docker compose up -d` and set
+`DB_PORT=5433` in `ecommerce-main/.env`.
+
+Or with a local Postgres:
 
 ```bash
 createdb ecommerce   # default credentials: postgres / postgres
@@ -154,33 +172,59 @@ These are local defaults only. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before the
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
 | `POST` | `/auth/login` | | `{ email, password }` → `{ access_token, admin }` |
-| `GET` | `/products?category=laptops` | | `category` is optional |
+| `GET` | `/products?category=laptops` | | All products; `category` is optional |
+| `GET` | `/products/search` | | Shop search, paginated → `{ items, total, page, limit }`. Filters: `q`, `category`, `condition` (comma list), `model`, `seller_id`, `min_price`, `max_price`, `min_ram`, `min_storage`, `min_battery`, `keyboard_layout`. Also `sort` (`featured`, `newest`, `price_asc`, `price_desc`), `page`, `limit` (max 60) |
+| `GET` | `/products/facets?category=laptops` | | `{ models }` for the model filter |
 | `GET` | `/products/:id` | | |
 | `POST` | `/products` | JWT | Create |
 | `PUT` | `/products/:id` | JWT | Partial update; `null` clears dates and images |
 | `DELETE` | `/products/:id` | JWT | Soft delete |
+| `GET` | `/users/:id` | | Public seller profile: `{ id, name, member_since, listings }` |
 
 **Products** have `name`, `category`, `description`, `price`, `currency`, `available_quantity`,
 the sale dates `sold_from` and `sold_to`, `image_url`, `gallery[]`, `specs[{ label, value }]` and `featured`.
+Every listing has a `condition` (`new`, `refurbished`, `used`, `for_parts`). Computers can also have
+structured specs, all optional: `model`, `cpu`, `ram_gb`, `storage_gb` (1 TB = 1000), `screen_inches`,
+`battery_health` (%) and `keyboard_layout` (`us`, `uk`, `de`, `fr`, `it`, `es`, `nordic`, `other`).
 
 **Postman:** import `ecommerce.json`. Its Login request saves the token for the other requests.
 
 For more detail, see [`ecommerce-main/README.md`](ecommerce-main/README.md) and [`frontend/README.md`](frontend/README.md).
 
+## CI
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+
+- **Backend:** ESLint, build, Jest, migrations on an empty Postgres, a schema drift check
+  (entities must match the migrations), the seed script, and `npm audit` for high/critical issues.
+- **Frontend:** oxlint, test type-check, Jest, production build, and `npm audit`.
+- **API Docker image:** builds the image, starts it against Postgres with `docker compose`, and
+  calls `/health`.
+
+Run the same checks locally with `npm test` from the repo root, plus
+`docker compose --profile api up --build` for the image.
+
 ## Deployment
 
-The plan is to host both apps on **Vercel**, with **Neon** for PostgreSQL.
+The frontend is on **Vercel**, the API runs as a Docker container on **Render**, and the database
+is **Neon** PostgreSQL. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for why.
 
-1. **Database:** create a Neon database and copy its `DATABASE_URL` (with `sslmode=require`).
-2. **API (Vercel project, root `ecommerce-main`):** set these environment variables:
-   - `NODE_ENV=production`
-   - `DATABASE_URL`
-   - `JWT_SECRET`
-   - `CORS_ORIGIN`, set to the frontend URL
-   - `ADMIN_EMAIL` and `ADMIN_PASSWORD`
-3. **Schema and data:** run `npm run migration:run`, then `npm run seed`, against the Neon database.
-4. **Frontend (Vercel project, root `frontend`):** set `VITE_API_URL` to the API URL.
-   It's a single-page app, so all routes need to be rewritten to `index.html`.
+1. **Database (Neon):** create a project in the region you'll use on Render, and copy the
+   connection string (it includes `sslmode=require`).
+2. **API (Render):** New → Blueprint → pick this repo. Render reads `render.yaml` and asks for:
+   - `DATABASE_URL`: the Neon connection string
+   - `CORS_ORIGIN`: the Vercel URL (comma-separate several, e.g. a custom domain)
+   - `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the first admin, created by the first migration
+
+   `JWT_SECRET` is generated for you. Migrations run when the container starts. Render deploys
+   `main` only after CI passes, and switches traffic once `/health` answers.
+3. **Demo catalog (once):** from `ecommerce-main`, run `DATABASE_URL='<neon url>' npm run seed`.
+4. **Frontend (Vercel):** import the repo with **Root Directory** `frontend` and set `VITE_API_URL`
+   to the Render URL (e.g. `https://thinkinred-api.onrender.com`). `vercel.json` already rewrites
+   every route to `index.html`. Vercel deploys every push to `main` and gives each PR a preview URL.
+
+The free Render plan sleeps after 15 minutes without traffic, so the first request afterwards
+takes up to a minute. The Starter plan stays awake.
 
 ## Credits & legal
 

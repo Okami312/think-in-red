@@ -10,6 +10,7 @@ const valid = {
   price: 1899,
   currency: 'USD',
   available_quantity: 3,
+  condition: 'used',
 };
 
 async function errorsFor(body: object) {
@@ -63,5 +64,51 @@ describe('CreateProductDto', () => {
       await errorsFor({ ...valid, image_url: 'javascript:alert(1)' }),
     ).toEqual(['image_url']);
     expect(await errorsFor({ ...valid, image_url: null })).toEqual([]);
+  });
+
+  it('requires a known condition', async () => {
+    const noCondition: Partial<typeof valid> = { ...valid };
+    delete noCondition.condition;
+    expect(await errorsFor(noCondition)).toEqual(['condition']);
+    expect(await errorsFor({ ...valid, condition: 'mint' })).toEqual([
+      'condition',
+    ]);
+    expect(await errorsFor({ ...valid, condition: 'for_parts' })).toEqual([]);
+  });
+
+  it('accepts structured specs, or null for any of them', async () => {
+    const specs = {
+      model: 'T480',
+      cpu: 'Intel Core i5-8350U',
+      ram_gb: 16,
+      storage_gb: 512,
+      screen_inches: 14,
+      battery_health: 92,
+      keyboard_layout: 'uk',
+    };
+    expect(await errorsFor({ ...valid, ...specs })).toEqual([]);
+    const cleared = Object.fromEntries(
+      Object.keys(specs).map((k) => [k, null]),
+    );
+    expect(await errorsFor({ ...valid, ...cleared })).toEqual([]);
+  });
+
+  it('rejects structured specs out of range', async () => {
+    expect(
+      await errorsFor({
+        ...valid,
+        ram_gb: 8.5,
+        storage_gb: 0,
+        screen_inches: 14.25,
+        battery_health: -1,
+        keyboard_layout: 'US',
+      }),
+    ).toEqual([
+      'ram_gb',
+      'storage_gb',
+      'screen_inches',
+      'battery_health',
+      'keyboard_layout',
+    ]);
   });
 });

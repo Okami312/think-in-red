@@ -59,6 +59,12 @@ export class InMemoryRepository<T extends Row> {
     return Promise.resolve(row ? this.copy(row, options.relations) : null);
   }
 
+  count(options: Options = {}): Promise<number> {
+    return Promise.resolve(
+      this.live().filter((r) => this.matches(r, options.where)).length,
+    );
+  }
+
   create(data: Partial<T>): T {
     return { ...data } as T;
   }

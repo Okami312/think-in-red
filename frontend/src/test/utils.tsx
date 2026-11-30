@@ -51,8 +51,21 @@ export function makeProduct(overrides: Partial<Product> = {}): Product {
       { label: "Processor", value: "Intel Core i5-7300U" },
     ],
     featured: false,
+    condition: "used",
+    model: null,
+    cpu: null,
+    ram_gb: null,
+    storage_gb: null,
+    screen_inches: null,
+    battery_health: null,
+    keyboard_layout: null,
     ...overrides,
   }
+}
+
+/** A GET /products/search response holding these items (all on one page). */
+export function pageOf(items: Product[], { page = 1, limit = 24, total = items.length } = {}) {
+  return { items, total, page, limit }
 }
 
 /** A minimal fetch Response (jsdom has no Response class). */

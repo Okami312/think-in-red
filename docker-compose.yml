@@ -1,0 +1,49 @@
+# Local development services.
+#
+#   docker compose up -d                       Postgres only (run the API with npm run start:dev)
+#   docker compose --profile api up --build    Postgres + the API's production Docker image, as on Render
+#
+# Already running Postgres on 5432? Use another port, e.g. POSTGRES_PORT=5433,
+# and set DB_PORT=5433 in ecommerce-main/.env.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ecommerce
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecommerce"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    profiles: [api]
+    build: ./ecommerce-main
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/ecommerce
+      DB_MIGRATIONS_RUN: "true"
+      JWT_SECRET: local-only-not-a-secret
+      CORS_ORIGIN: http://localhost:5173
+    ports:
+      - "${API_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

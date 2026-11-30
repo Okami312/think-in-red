@@ -11,6 +11,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -18,6 +19,12 @@ import {
 import { CATEGORIES, type Category } from '../categories';
 import { SpecDto } from './spec.dto';
 import { MAX_GALLERY } from '../photos';
+import {
+  CONDITIONS,
+  KEYBOARD_LAYOUTS,
+  type Condition,
+  type KeyboardLayout,
+} from '../listing';
 
 // Every field is optional; omitted fields are left unchanged.
 // sold_from / sold_to / image_url may be sent as null to clear them.
@@ -94,4 +101,52 @@ export class UpdateProductDto {
   @IsOptional()
   @IsBoolean()
   featured?: boolean;
+
+  @IsOptional()
+  @IsIn(CONDITIONS, {
+    message: `condition must be one of: ${CONDITIONS.join(', ')}`,
+  })
+  condition?: Condition;
+
+  // Structured specs: all optional, null clears them.
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  model?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  cpu?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1024)
+  ram_gb?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  storage_gb?: number | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @Min(5)
+  @Max(40)
+  screen_inches?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  battery_health?: number | null;
+
+  @IsOptional()
+  @IsIn(KEYBOARD_LAYOUTS, {
+    message: `keyboard_layout must be one of: ${KEYBOARD_LAYOUTS.join(', ')}`,
+  })
+  keyboard_layout?: KeyboardLayout | null;
 }

@@ -9,6 +9,7 @@ import { useRequireAccount } from "@/lib/auth-dialog"
 import { useCart } from "@/lib/cart"
 import { categoryLabel, categoryStyle } from "@/lib/categories"
 import { formatPrice, getAvailability } from "@/lib/format"
+import { cardSpecs, conditionLabel } from "@/lib/listing"
 import { EASE_OUT, IN_VIEW } from "@/lib/motion"
 import type { Product } from "@/lib/types"
 
@@ -27,7 +28,7 @@ export function ProductCard({
   const cart = useCart()
   const requireAccount = useRequireAccount()
   const canBuy = getAvailability(product).status === "available"
-  const keySpecs = product.specs.slice(0, 2).map((s) => s.value).join(" · ")
+  const keySpecs = cardSpecs(product)
 
   return (
     <motion.article
@@ -57,7 +58,9 @@ export function ProductCard({
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <span className="size-1.5 shrink-0 rounded-full bg-(--accent)" aria-hidden />
-            <span className="truncate">{categoryLabel(product.category)}</span>
+            <span className="truncate">
+              {categoryLabel(product.category)} · {conditionLabel(product.condition)}
+            </span>
           </span>
           <AvailabilityBadge product={product} />
         </div>

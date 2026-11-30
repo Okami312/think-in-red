@@ -16,6 +16,8 @@ import { ProductsService, type ProductView } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ListProductsQueryDto } from './dto/list-products-query.dto';
+import { SearchProductsQueryDto } from './dto/search-products-query.dto';
+import type { Page } from './product-search';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { type Actor, CurrentActor } from '../auth/actor';
 
@@ -30,7 +32,25 @@ export class ProductsController {
     return this.productsService.findAll({ category: query.category });
   }
 
-  /** The signed-in user's own listings. Declared before :id so "mine" isn't parsed as an id. */
+  /**
+   * Shop search: filters, sorting and pagination, e.g.
+   * /products/search?category=laptops&condition=used,refurbished&min_ram=16&sort=price_asc&page=2
+   * (Routes with fixed paths are declared before :id so they aren't parsed as ids.)
+   */
+  @Get('search')
+  search(@Query() query: SearchProductsQueryDto): Promise<Page<ProductView>> {
+    return this.productsService.search(query);
+  }
+
+  /** Values for the shop's filter menus: every listed model. */
+  @Get('facets')
+  async facets(
+    @Query() query: ListProductsQueryDto,
+  ): Promise<{ models: string[] }> {
+    return { models: await this.productsService.models(query.category) };
+  }
+
+  /** The signed-in user's own listings. */
   @Get('mine')
   @UseGuards(JwtAuthGuard)
   findMine(@CurrentActor() actor: Actor): Promise<ProductView[]> {

@@ -56,6 +56,8 @@ describe("ProductFormDialog photos", () => {
     await user.type(screen.getByLabelText("Description"), "Classic 12-inch, 7-row keyboard.")
     await user.type(screen.getByLabelText("Price"), "169")
     await user.type(screen.getByLabelText("In stock"), "3")
+    await user.click(screen.getByRole("combobox", { name: "Condition" }))
+    await user.click(screen.getByRole("option", { name: /^Used/ }))
     fireEvent.change(screen.getByTestId("photo-input"), { target: { files: [webp("front.webp"), webp("side.webp"), webp("ports.webp")] } })
     expect(await screen.findByText(/3 of 10 photos/)).toBeInTheDocument()
 
@@ -64,6 +66,7 @@ describe("ProductFormDialog photos", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(sentBody(fetchMock, "POST", "/products")).toMatchObject({
       name: "ThinkPad X220",
+      condition: "used",
       description: "Classic 12-inch, 7-row keyboard.",
       image_url: "/images/up-1",
       gallery: ["/images/up-2", "/images/up-3"],
@@ -138,6 +141,59 @@ describe("ProductFormDialog fields", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it("requires a condition for a new listing and checks the computer specs", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ProductFormDialog open onOpenChange={() => {}} />)
+    await user.type(screen.getByLabelText("Memory (GB)"), "8.5")
+    await user.type(screen.getByLabelText("Battery health (%)"), "120")
+    await user.type(screen.getByLabelText("Screen (inches)"), "14.25")
+    await user.click(screen.getByRole("button", { name: "Create Product" }))
+    expect(await screen.findByText("Pick a condition")).toBeInTheDocument()
+    expect(screen.getByText("Enter a whole number of GB, like 16")).toBeInTheDocument()
+    expect(screen.getByText("Enter a percentage from 0 to 100")).toBeInTheDocument()
+    expect(screen.getByText("Enter a size like 14 or 12.5")).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("sends computer specs for laptops, and clears them for accessories", async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation((_url, init) =>
+      jsonResponse(makeProduct({ ...(JSON.parse(String(init?.body)) as ProductInput), id: 7 })),
+    )
+    const laptop = makeProduct({ id: 7, model: "T470", ram_gb: 8, keyboard_layout: "us" })
+    renderWithProviders(<ProductFormDialog open onOpenChange={() => {}} product={laptop} />)
+
+    expect(screen.getByLabelText("Model")).toHaveValue("T470")
+    await user.clear(screen.getByLabelText("Memory (GB)"))
+    await user.type(screen.getByLabelText("Memory (GB)"), "16")
+    await user.type(screen.getByLabelText("Storage (GB)"), "512")
+    await user.type(screen.getByLabelText("Processor"), "  Intel Core i5-7300U ")
+    await user.click(screen.getByRole("combobox", { name: "Keyboard layout" }))
+    await user.click(screen.getByRole("option", { name: "German" }))
+    await user.click(screen.getByRole("button", { name: "Save Changes" }))
+    await waitFor(() =>
+      expect(sentBody(fetchMock, "PUT", "/products/7")).toMatchObject({
+        model: "T470",
+        cpu: "Intel Core i5-7300U",
+        ram_gb: 16,
+        storage_gb: 512,
+        screen_inches: null,
+        battery_health: null,
+        keyboard_layout: "de",
+      }),
+    )
+
+    // Switching to an accessory hides the specs and sends none.
+    fetchMock.mockClear()
+    await user.click(screen.getByRole("combobox", { name: "Category" }))
+    await user.click(screen.getByRole("option", { name: "Mice" }))
+    expect(screen.queryByLabelText("Model")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Save Changes" }))
+    await waitFor(() =>
+      expect(sentBody(fetchMock, "PUT", "/products/7")).toMatchObject({ model: null, cpu: null, ram_gb: null, keyboard_layout: null }),
+    )
+  })
+
   it("rejects an end date before the start date", async () => {
     const user = userEvent.setup()
     renderWithProviders(
@@ -161,7 +217,7 @@ describe("ProductFormDialog fields", () => {
     const user = userEvent.setup()
     fetchMock.mockImplementation((_url, init) => jsonResponse(makeProduct({ id: 7, ...JSON.parse(String(init?.body)) })))
     renderWithProviders(<ProductFormDialog open onOpenChange={() => {}} product={makeProduct({ id: 7, specs: [] })} />)
-    expect(screen.getByText(/No specs yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Anything else worth knowing/)).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Add Spec" }))
     await user.click(screen.getByRole("button", { name: "Save Changes" }))

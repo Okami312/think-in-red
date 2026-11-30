@@ -1,0 +1,104 @@
+# Runs on every push to main and every pull request.
+# Render deploys the API only after these checks pass (autoDeployTrigger: checksPass
+# in render.yaml); Vercel deploys the frontend from the same commits.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ecommerce-main
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ecommerce
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ecommerce"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/ecommerce
+      JWT_SECRET: ci-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ecommerce-main/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npx eslint "{src,test}/**/*.ts"
+      - name: Build (type-checks)
+        run: npm run build
+      - name: Jest
+        run: npm test -- --ci
+      - name: Migrations apply to an empty database
+        run: npx typeorm migration:run -d dist/data-source.js
+      - name: Entities match the migrations (no schema drift)
+        run: npx typeorm migration:generate --check -d dist/data-source.js dist/migrations/Drift
+      - name: Seed data loads
+        run: node dist/seed/seed.js
+      - name: No high or critical vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type-check tests
+        run: npm run typecheck:test
+      - name: Jest
+        run: npm test -- --ci
+      - name: Build (type-checks the app)
+        run: npm run build
+      - name: No high or critical vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  api-image:
+    name: API Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the image and start it against Postgres
+        run: docker compose --profile api up --build --detach --wait
+      - name: Health check
+        run: curl --fail --silent --show-error http://localhost:3000/health
+      - name: Container logs
+        if: failure()
+        run: docker compose --profile api logs
+      - name: Stop
+        if: always()
+        run: docker compose --profile api down --volumes

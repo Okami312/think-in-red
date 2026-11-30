@@ -16,6 +16,7 @@ const baseProduct = {
   price: 2299.99,
   currency: 'USD',
   available_quantity: 200,
+  condition: 'used' as const,
 };
 
 const admin: Actor = { id: 1, email: 'admin@example.com', role: 'admin' };
@@ -25,6 +26,7 @@ const bob: Actor = { id: 2, email: 'bob@example.com', role: 'user' };
 describe('ProductsService', () => {
   let service: ProductsService;
   const repo = {
+    createQueryBuilder: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
     create: jest.fn((data: object) => data),
@@ -210,6 +212,88 @@ describe('ProductsService', () => {
       existing({ seller_id: 2 });
       repo.softDelete.mockResolvedValue({ affected: 1 });
       await expect(service.remove(1, admin)).resolves.toBeUndefined();
+    });
+  });
+
+  it('stores missing structured specs as null and trims text', async () => {
+    await service.create(
+      { ...baseProduct, model: '  T480 ', cpu: '  ', ram_gb: 16 },
+      admin,
+    );
+    expect(repo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        condition: 'used',
+        model: 'T480',
+        cpu: null,
+        ram_gb: 16,
+        storage_gb: null,
+        screen_inches: null,
+        battery_health: null,
+        keyboard_layout: null,
+      }),
+    );
+  });
+
+  it('clears a model sent as blank on update', async () => {
+    existing({ model: 'T480' });
+    await service.update(1, { model: '   ', ram_gb: null }, admin);
+    expect(repo.update).toHaveBeenCalledWith(1, { model: null, ram_gb: null });
+  });
+
+  describe('search', () => {
+    /** A query builder whose every method chains, ending in the given results. */
+    function queryBuilder(result: { many?: unknown; raw?: unknown }) {
+      const qb: Record<string, jest.Mock> = {};
+      for (const m of [
+        'leftJoinAndSelect',
+        'andWhere',
+        'where',
+        'select',
+        'addSelect',
+        'orderBy',
+        'addOrderBy',
+        'offset',
+        'limit',
+      ])
+        qb[m] = jest.fn(() => qb);
+      qb.getManyAndCount = jest.fn(() => Promise.resolve(result.many));
+      qb.getRawMany = jest.fn(() => Promise.resolve(result.raw));
+      repo.createQueryBuilder.mockReturnValue(qb);
+      return qb;
+    }
+
+    it('returns one page of public views, 24 per page by default', async () => {
+      const seller = { id: 2, name: 'Bob', email: 'bob@example.com' };
+      const qb = queryBuilder({
+        many: [[{ id: 5, ...baseProduct, seller_id: 2, seller }], 30],
+      });
+      const page = await service.search({ page: 2 });
+      expect(qb.offset).toHaveBeenCalledWith(24);
+      expect(qb.limit).toHaveBeenCalledWith(24);
+      expect(page).toMatchObject({ total: 30, page: 2, limit: 24 });
+      expect(page.items[0].seller).toEqual({ id: 2, name: 'Bob' });
+    });
+
+    it('applies filters and the requested sort', async () => {
+      const qb = queryBuilder({ many: [[], 0] });
+      await service.search({ category: 'mice', sort: 'price_asc', limit: 6 });
+      expect(qb.andWhere).toHaveBeenCalledWith('p.category = :category', {
+        category: 'mice',
+      });
+      expect(qb.orderBy).toHaveBeenCalledWith('p.price', 'ASC');
+      expect(qb.offset).toHaveBeenCalledWith(0);
+      expect(qb.limit).toHaveBeenCalledWith(6);
+    });
+
+    it('lists distinct models, optionally for one category', async () => {
+      const qb = queryBuilder({ raw: [{ model: 'T480' }, { model: 'X220' }] });
+      await expect(service.models('laptops')).resolves.toEqual([
+        'T480',
+        'X220',
+      ]);
+      expect(qb.andWhere).toHaveBeenCalledWith('p.category = :category', {
+        category: 'laptops',
+      });
     });
   });
 

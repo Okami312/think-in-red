@@ -21,12 +21,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { CATEGORIES, CATEGORY_SLUGS, isCategory } from "@/lib/categories"
+import { CONDITION_VALUES, CONDITIONS, hasComputerSpecs, isCondition, KEYBOARD_LAYOUTS } from "@/lib/listing"
 import { errorMessage } from "@/lib/errors"
 import { IMAGE_URL, MAX_PHOTOS, productPhotos } from "@/lib/images"
 import { useCreateProduct, useUpdateProduct } from "@/lib/products"
 import type { Product, ProductInput } from "@/lib/types"
 
 const CURRENCIES = ["EUR", "USD", "GBP", "RON", "CHF"]
+
+/** An optional whole number in a range, typed into a text field ("" = not given). */
+const optionalInt = (min: number, max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= min && Number(v) <= max), message)
+
+const toNumber = (v: string) => (v.trim() === "" ? null : Number(v))
 
 // Text inputs hold strings; they're converted to the API's types on submit.
 // Rules mirror the backend DTOs.
@@ -38,6 +48,18 @@ const schema = z
     price: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, "Enter a price like 19.99 (max 2 decimals)"),
     currency: z.string().min(1, "Pick a currency").max(10),
     available_quantity: z.string().trim().regex(/^\d+$/, "Enter a whole number, 0 or more"),
+    condition: z.enum(CONDITION_VALUES, { error: "Pick a condition" }),
+    // Computer specs: all optional. Only sent for laptops and desktops.
+    model: z.string().trim().max(100),
+    cpu: z.string().trim().max(100),
+    ram_gb: optionalInt(1, 1024, "Enter a whole number of GB, like 16"),
+    storage_gb: optionalInt(1, 100000, "Enter a whole number of GB, like 512 (1 TB = 1000)"),
+    screen_inches: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || (/^\d{1,2}(\.\d)?$/.test(v) && Number(v) >= 5 && Number(v) <= 40), "Enter a size like 14 or 12.5"),
+    battery_health: optionalInt(0, 100, "Enter a percentage from 0 to 100"),
+    keyboard_layout: z.string(),
     sold_from: z.string(),
     sold_to: z.string(),
     featured: z.boolean(),
@@ -69,6 +91,15 @@ function toFormValues(product?: Product | null): FormValues {
     price: product ? String(product.price) : "",
     currency: product?.currency ?? "EUR",
     available_quantity: product ? String(product.available_quantity) : "",
+    // New listings start without a condition, so sellers choose one on purpose.
+    condition: product && isCondition(product.condition) ? product.condition : ("" as FormValues["condition"]),
+    model: product?.model ?? "",
+    cpu: product?.cpu ?? "",
+    ram_gb: product?.ram_gb != null ? String(product.ram_gb) : "",
+    storage_gb: product?.storage_gb != null ? String(product.storage_gb) : "",
+    screen_inches: product?.screen_inches != null ? String(product.screen_inches) : "",
+    battery_health: product?.battery_health != null ? String(product.battery_health) : "",
+    keyboard_layout: product?.keyboard_layout ?? "",
     sold_from: product?.sold_from ?? "",
     sold_to: product?.sold_to ?? "",
     featured: product?.featured ?? false,
@@ -78,7 +109,17 @@ function toFormValues(product?: Product | null): FormValues {
 }
 
 function toInput(v: FormValues): ProductInput {
+  // Accessories have no computer specs; clear any typed before the category changed.
+  const specs = hasComputerSpecs(v.category)
   return {
+    condition: v.condition,
+    model: specs ? v.model.trim() || null : null,
+    cpu: specs ? v.cpu.trim() || null : null,
+    ram_gb: specs ? toNumber(v.ram_gb) : null,
+    storage_gb: specs ? toNumber(v.storage_gb) : null,
+    screen_inches: specs ? toNumber(v.screen_inches) : null,
+    battery_health: specs ? toNumber(v.battery_health) : null,
+    keyboard_layout: specs && v.keyboard_layout ? (v.keyboard_layout as ProductInput["keyboard_layout"]) : null,
     name: v.name.trim(),
     category: v.category,
     description: v.description.trim(),
@@ -129,6 +170,7 @@ export function ProductFormDialog({
   const currencies =
     product && !CURRENCIES.includes(product.currency) ? [...CURRENCIES, product.currency] : CURRENCIES
   const previewCategory = useWatch({ control: form.control, name: "category" })
+  const showSpecs = hasComputerSpecs(previewCategory)
 
   async function onSubmit(values: FormValues) {
     const input = toInput(values)
@@ -199,16 +241,136 @@ export function ProductFormDialog({
             </div>
 
             <Controller
+              name="condition"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="p-condition">Condition</FieldLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="p-condition" className="w-full sm:w-1/2" aria-invalid={fieldState.invalid}>
+                      <SelectValue placeholder="Choose a condition…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CONDITIONS.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {c.label} <span className="text-muted-foreground">· {c.hint}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+
+            <Controller
               name="description"
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="p-description">Description</FieldLabel>
-                  <Textarea id="p-description" rows={6} placeholder="Condition, what’s in the box, battery health, known flaws…" aria-invalid={fieldState.invalid} {...field} />
+                  <Textarea id="p-description" rows={6} placeholder="What’s in the box, how it’s been used, any marks or known flaws…" aria-invalid={fieldState.invalid} {...field} />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
               )}
             />
+
+            {showSpecs && (
+              <FieldSet>
+                <FieldLegend variant="label">Computer specs</FieldLegend>
+                <FieldDescription>Optional, but buyers filter by these. Leave out what you don’t know.</FieldDescription>
+                <div className="grid gap-4 sm:grid-cols-2">
+                <Controller
+                  name="model"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-model">Model</FieldLabel>
+                      <Input id="p-model" placeholder="T480, X1 Carbon Gen 8…" aria-invalid={fieldState.invalid} {...field} />
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
+                />
+                <Controller
+                  name="cpu"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-cpu">Processor</FieldLabel>
+                      <Input id="p-cpu" placeholder="Intel Core i5-8350U…" aria-invalid={fieldState.invalid} {...field} />
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
+                />
+                <Controller
+                  name="ram_gb"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-ram">Memory (GB)</FieldLabel>
+                      <Input id="p-ram" inputMode="numeric" placeholder="16…" aria-invalid={fieldState.invalid} {...field} />
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
+                />
+                <Controller
+                  name="storage_gb"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-storage">Storage (GB)</FieldLabel>
+                      <Input id="p-storage" inputMode="numeric" placeholder="512…" aria-invalid={fieldState.invalid} {...field} />
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
+                />
+                <Controller
+                  name="screen_inches"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-screen">Screen (inches)</FieldLabel>
+                      <Input id="p-screen" inputMode="decimal" placeholder="14…" aria-invalid={fieldState.invalid} {...field} />
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
+                />
+                <Controller
+                  name="battery_health"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-battery">Battery health (%)</FieldLabel>
+                      <Input id="p-battery" inputMode="numeric" placeholder="85…" aria-invalid={fieldState.invalid} {...field} />
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
+                />
+                  <Controller
+                    name="keyboard_layout"
+                    control={form.control}
+                    render={({ field }) => (
+                      <Field>
+                        <FieldLabel htmlFor="p-layout">Keyboard layout</FieldLabel>
+                        <Select value={field.value || "unknown"} onValueChange={(v) => field.onChange(v === "unknown" ? "" : v)}>
+                          <SelectTrigger id="p-layout" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="unknown">Not specified</SelectItem>
+                            {KEYBOARD_LAYOUTS.map((l) => (
+                              <SelectItem key={l.value} value={l.value}>
+                                {l.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
+                  />
+                </div>
+              </FieldSet>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-[1fr_7rem_1fr]">
               <Controller
@@ -315,9 +477,9 @@ export function ProductFormDialog({
             />}
 
             <FieldSet>
-              <FieldLegend variant="label">Specifications</FieldLegend>
+              <FieldLegend variant="label">More specifications</FieldLegend>
               {specs.fields.length === 0 && (
-                <FieldDescription>No specs yet — add rows like “Processor” → “Core Ultra 7”.</FieldDescription>
+                <FieldDescription>Anything else worth knowing — add rows like “Graphics” → “NVIDIA Quadro K1000M”.</FieldDescription>
               )}
               <div className="space-y-2">
                 {specs.fields.map((row, i) => (
@@ -327,7 +489,7 @@ export function ProductFormDialog({
                       control={form.control}
                       render={({ field, fieldState }) => (
                         <Field data-invalid={fieldState.invalid} className="w-36 shrink-0 gap-1 sm:w-44">
-                          <Input placeholder="e.g. Processor…" aria-label={`Spec ${i + 1} label`} aria-invalid={fieldState.invalid} {...field} />
+                          <Input placeholder="e.g. Graphics…" aria-label={`Spec ${i + 1} label`} aria-invalid={fieldState.invalid} {...field} />
                           {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                         </Field>
                       )}
@@ -337,7 +499,7 @@ export function ProductFormDialog({
                       control={form.control}
                       render={({ field, fieldState }) => (
                         <Field data-invalid={fieldState.invalid} className="flex-1 gap-1">
-                          <Input placeholder="e.g. Intel Core i7-10510U…" aria-label={`Spec ${i + 1} value`} aria-invalid={fieldState.invalid} {...field} />
+                          <Input placeholder="e.g. NVIDIA Quadro K1000M…" aria-label={`Spec ${i + 1} value`} aria-invalid={fieldState.invalid} {...field} />
                           {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                         </Field>
                       )}

@@ -7,6 +7,7 @@ import { AvailabilityBadge } from "@/components/availability-badge"
 import { ErrorState } from "@/components/error-state"
 import { ProductGrid } from "@/components/product-grid"
 import { ProductVisual } from "@/components/product-visual"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiError } from "@/lib/api"
@@ -14,8 +15,9 @@ import { useAuth } from "@/lib/auth"
 import { useAuthDialog, useRequireAccount } from "@/lib/auth-dialog"
 import { useCart } from "@/lib/cart"
 import { categoryLabel, categoryStyle } from "@/lib/categories"
-import { formatDay, formatPrice, getAvailability } from "@/lib/format"
-import { useProduct, useProducts } from "@/lib/products"
+import { formatDate, formatDay, formatPrice, getAvailability } from "@/lib/format"
+import { cardSpecs, conditionLabel, specSheet } from "@/lib/listing"
+import { useProduct, useProductSearch } from "@/lib/products"
 import { productPhotos } from "@/lib/images"
 import { canGuestView, GUEST_VIEW_LIMIT, recordGuestView, remainingAfterViewing } from "@/lib/guest-views"
 import type { Product } from "@/lib/types"
@@ -124,13 +126,16 @@ function GuestLimitReached() {
 function ProductDetails({ product }: { product: Product }) {
   const cart = useCart()
   const requireAccount = useRequireAccount()
-  const { data: all } = useProducts()
+  // One extra, in case this product is among them.
+  const { data: similar } = useProductSearch({ category: product.category, limit: 5 })
   const [qty, setQty] = useState(1)
 
   const canBuy = getAvailability(product).status === "available"
   const inCart = cart.items.find((i) => i.product.id === product.id)?.quantity ?? 0
   const maxQty = Math.max(0, product.available_quantity - inCart)
-  const related = (all ?? []).filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4)
+  const related = (similar?.items ?? []).filter((p) => p.id !== product.id).slice(0, 4)
+  const keySpecs = cardSpecs(product)
+  const sheet = specSheet(product)
 
   return (
     <>
@@ -150,13 +155,32 @@ function ProductDetails({ product }: { product: Product }) {
 
         <div className="animate-enter flex min-w-0 flex-col" style={{ "--delay": "60ms" } as React.CSSProperties}>
           <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{product.name}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <Badge variant="secondary" className="font-normal">
+              {conditionLabel(product.condition)}
+            </Badge>
+            {keySpecs && <span className="font-mono text-sm text-muted-foreground">{keySpecs}</span>}
+          </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <span className="font-mono text-2xl tabular-nums">{formatPrice(product.price, product.currency)}</span>
             <AvailabilityBadge product={product} />
           </div>
           <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
             <StoreIcon className="size-4" aria-hidden />
-            Sold by <span className="font-medium text-foreground">{product.seller?.name ?? "ThinkInRed"}</span>
+            Sold by{" "}
+            {product.seller ? (
+              <Link to={`/sellers/${product.seller.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
+                {product.seller.name}
+              </Link>
+            ) : (
+              <span className="font-medium text-foreground">ThinkInRed</span>
+            )}
+            {product.seller && product.created_at && (
+              <span>
+                {" "}
+                · Listed {formatDate(product.created_at)}
+              </span>
+            )}
           </p>
           <p className="mt-6 leading-relaxed whitespace-pre-line text-muted-foreground">{product.description}</p>
 
@@ -191,16 +215,19 @@ function ProductDetails({ product }: { product: Product }) {
             <p className="mt-3 text-sm text-muted-foreground">Available to order from {formatDay(product.sold_from)}.</p>
           )}
 
-          <ul className="mt-6 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-            <li className="flex items-center gap-2"><TruckIcon className="size-4" /> Free shipping over €99</li>
-            <li className="flex items-center gap-2"><BadgeCheckIcon className="size-4" /> Tested before shipping</li>
-          </ul>
+          {/* The store's own promises; individual sellers set their own terms. */}
+          {!product.seller && (
+            <ul className="mt-6 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+              <li className="flex items-center gap-2"><TruckIcon className="size-4" /> Free shipping over €99</li>
+              <li className="flex items-center gap-2"><BadgeCheckIcon className="size-4" /> Tested before shipping</li>
+            </ul>
+          )}
 
-          {product.specs.length > 0 && (
+          {sheet.length > 0 && (
             <section className="mt-10">
               <h2 className="mb-3 font-medium">Specifications</h2>
               <dl className="divide-y rounded-xl border">
-                {product.specs.map((s, i) => (
+                {sheet.map((s, i) => (
                   <div key={i} className="grid grid-cols-[8rem_1fr] gap-4 px-4 py-3 text-sm sm:grid-cols-[10rem_1fr]">
                     <dt className="text-muted-foreground">{s.label}</dt>
                     <dd className="font-mono">{s.value}</dd>

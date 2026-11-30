@@ -63,4 +63,6 @@ function Button({
   )
 }
 
+// shadcn/ui pattern: the style helper is shared (e.g. calendar.tsx uses buttonVariants).
+// eslint-disable-next-line react-refresh/only-export-components
 export { Button, buttonVariants }

@@ -11,12 +11,30 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import type { Category } from './categories';
 import { MAX_PHOTOS } from './photos';
+import { DEFAULT_PAGE_SIZE } from './listing';
+import { applyFilters, applySort, type Page } from './product-search';
+import type { SearchProductsQueryDto } from './dto/search-products-query.dto';
 import type { Actor } from '../auth/actor';
 
 /** What the API returns: the seller is reduced to public fields. */
 export type ProductView = Omit<ProductEntity, 'seller'> & {
   seller: { id: number; name: string } | null;
 };
+
+/** Free-text spec fields: trimmed, and blank means "not given" (null). */
+const TEXT_FIELDS = ['model', 'cpu'] as const;
+function cleanText<
+  T extends Partial<Record<(typeof TEXT_FIELDS)[number], unknown>>,
+>(data: T): T {
+  const out = { ...data };
+  for (const key of TEXT_FIELDS) {
+    const value = out[key];
+    if (typeof value === 'string') {
+      (out as Record<string, unknown>)[key] = value.trim() || null;
+    }
+  }
+  return out;
+}
 
 function toView({ seller, ...product }: ProductEntity): ProductView {
   return {
@@ -48,6 +66,36 @@ export class ProductsService {
     return products.map(toView);
   }
 
+  /** Filtered, sorted, one page at a time (GET /products/search). */
+  async search(query: SearchProductsQueryDto): Promise<Page<ProductView>> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const qb = this.productsRepository
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.seller', 'seller');
+    applyFilters(qb, query);
+    applySort(qb, query.sort);
+    // A product has at most one seller, so offset/limit can't split rows.
+    const [rows, total] = await qb
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .getManyAndCount();
+    return { items: rows.map(toView), total, page, limit };
+  }
+
+  /** Every model that has a listing, for the shop's model filter. */
+  async models(category?: Category): Promise<string[]> {
+    const qb = this.productsRepository
+      .createQueryBuilder('p')
+      .select('DISTINCT p.model', 'model')
+      .where('p.model IS NOT NULL');
+    if (category) qb.andWhere('p.category = :category', { category });
+    const rows = await qb.orderBy('model', 'ASC').getRawMany<{
+      model: string;
+    }>();
+    return rows.map((r) => r.model);
+  }
+
   async findOne(id: number): Promise<ProductView> {
     return toView(await this.findEntity(id));
   }
@@ -60,6 +108,12 @@ export class ProductsService {
     const isAdmin = actor.role === 'admin';
     const data = {
       ...dto,
+      ...cleanText({ model: dto.model ?? null, cpu: dto.cpu ?? null }),
+      ram_gb: dto.ram_gb ?? null,
+      storage_gb: dto.storage_gb ?? null,
+      screen_inches: dto.screen_inches ?? null,
+      battery_health: dto.battery_health ?? null,
+      keyboard_layout: dto.keyboard_layout ?? null,
       sold_from: dto.sold_from ?? null,
       sold_to: dto.sold_to ?? null,
       image_url: dto.image_url ?? null,
@@ -85,7 +139,7 @@ export class ProductsService {
     this.assertCanManage(existing, actor);
     // undefined = keep current value, null = clear it.
     const changes = Object.fromEntries(
-      Object.entries(dto).filter(([, value]) => value !== undefined),
+      Object.entries(cleanText(dto)).filter(([, value]) => value !== undefined),
     ) as Partial<ProductEntity>;
     if (actor.role !== 'admin') delete changes.featured;
     this.assertValidSalePeriod(

@@ -10,6 +10,7 @@ import { configureApp } from '../app.setup';
 import { AdminEntity } from '../admins/admin.entity/admin.entity';
 import { AuthModule } from '../auth/auth.module';
 import { UserEntity } from '../users/user.entity';
+import { UsersModule } from '../users/users.module';
 import { InMemoryRepository } from '../test-utils/in-memory-repository';
 import { ProductEntity } from './product.entity/product.entity';
 import { ProductsModule } from './products.module';
@@ -79,6 +80,7 @@ describe('Products & auth API (HTTP)', () => {
         }),
         ProductsModule,
         AuthModule,
+        UsersModule,
       ],
     })
       .overrideProvider(getRepositoryToken(ProductEntity))
@@ -109,6 +111,7 @@ describe('Products & auth API (HTTP)', () => {
     price: 169,
     currency: 'EUR',
     available_quantity: 3,
+    condition: 'used',
   };
 
   describe('POST /auth/login', () => {
@@ -189,8 +192,63 @@ describe('Products & auth API (HTTP)', () => {
         gallery: [],
         specs: [],
         featured: false,
+        model: null,
+        cpu: null,
+        ram_gb: null,
+        storage_gb: null,
+        screen_inches: null,
+        battery_health: null,
+        keyboard_layout: null,
       });
       expect(res.body).not.toHaveProperty('isAdmin');
+    });
+
+    it('requires a condition and checks the structured specs', async () => {
+      const noCondition: Partial<typeof valid> = { ...valid };
+      delete noCondition.condition;
+      const res = await http()
+        .post('/products')
+        .set(auth())
+        .send({
+          ...noCondition,
+          ram_gb: 0,
+          battery_health: 101,
+          keyboard_layout: 'klingon',
+        })
+        .expect(400);
+      const messages = body<{ message: string[] }>(res).message.join(' | ');
+      expect(messages).toContain('condition must be one of');
+      expect(messages).toContain('ram_gb must not be less than 1');
+      expect(messages).toContain('battery_health must not be greater than 100');
+      expect(messages).toContain('keyboard_layout must be one of');
+    });
+
+    it('stores structured specs, trimming text and treating blanks as empty', async () => {
+      const res = await http()
+        .post('/products')
+        .set(auth())
+        .send({
+          ...valid,
+          condition: 'refurbished',
+          model: '  X220 ',
+          cpu: '   ',
+          ram_gb: 8,
+          storage_gb: 256,
+          screen_inches: 12.5,
+          battery_health: 87,
+          keyboard_layout: 'de',
+        })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        condition: 'refurbished',
+        model: 'X220',
+        cpu: null,
+        ram_gb: 8,
+        storage_gb: 256,
+        screen_inches: 12.5,
+        battery_health: 87,
+        keyboard_layout: 'de',
+      });
     });
 
     it('returns readable validation errors', async () => {
@@ -419,6 +477,21 @@ describe('Products & auth API (HTTP)', () => {
         .send({ price: 1 })
         .expect(403);
       await http().delete('/products/1').set(as(bob.access_token)).expect(403);
+    });
+
+    it('shows a public seller profile with their listing count, never the email', async () => {
+      const id = bob.user.id as number;
+      const mine = await http().get('/products/mine').set(as(bob.access_token));
+      const res = await http().get(`/users/${id}`).expect(200);
+      expect(res.body).toMatchObject({
+        id,
+        name: 'Bob',
+        listings: body<unknown[]>(mine).length,
+      });
+      expect(res.body).not.toHaveProperty('email');
+      expect(res.body).not.toHaveProperty('password');
+      await http().get('/users/9999').expect(404);
+      await http().get('/users/abc').expect(400);
     });
 
     it('reports store products with a null seller', async () => {

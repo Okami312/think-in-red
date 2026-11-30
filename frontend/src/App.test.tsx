@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react"
 import App from "@/App"
-import { jsonResponse, makeProduct, mockFetch, signInAsAdmin } from "@/test/utils"
+import { jsonResponse, makeProduct, mockFetch, signInAsAdmin, pageOf } from "@/test/utils"
 
 jest.mock("lenis", () => jest.fn())
 jest.mock("lenis/dist/lenis.css", () => ({}), { virtual: true })
@@ -21,11 +21,15 @@ async function renderAppAt(path: string) {
 
 describe("App routes", () => {
   beforeEach(() => {
-    mockFetch().mockImplementation((url) =>
-      /\/products\/1$/.test(String(url))
-        ? jsonResponse(makeProduct({ id: 1, name: "ThinkPad T470" }))
-        : jsonResponse([makeProduct({ id: 1, name: "ThinkPad T470" })]),
-    )
+    mockFetch().mockImplementation((url) => {
+      const t470 = makeProduct({ id: 1, name: "ThinkPad T470" })
+      if (/\/products\/1$/.test(String(url))) return jsonResponse(t470)
+      if (/\/products\/search/.test(String(url))) return jsonResponse(pageOf([t470]))
+      if (/\/products\/facets/.test(String(url))) return jsonResponse({ models: [] })
+      if (/\/users\/7$/.test(String(url)))
+        return jsonResponse({ id: 7, name: "Bob Seller", member_since: "2026-01-15T10:00:00Z", listings: 1 })
+      return jsonResponse([t470])
+    })
   })
 
   it("serves the home page inside the store layout", async () => {
@@ -37,6 +41,11 @@ describe("App routes", () => {
   it("serves the shop", async () => {
     await renderAppAt("/shop")
     expect(await screen.findByRole("heading", { level: 1, name: "Everything" })).toBeInTheDocument()
+  })
+
+  it("serves seller pages", async () => {
+    await renderAppAt("/sellers/7")
+    expect(await screen.findByRole("heading", { level: 1, name: "Bob Seller" })).toBeInTheDocument()
   })
 
   it("serves product pages", async () => {

@@ -6,6 +6,8 @@ import { AddProductGallery1731990000000 } from './migrations/1731990000000-AddPr
 import { CreateImagesTable1732000000000 } from './migrations/1732000000000-CreateImagesTable';
 import { CreateUsersTable1733000000000 } from './migrations/1733000000000-CreateUsersTable';
 import { AddProductSeller1733000000001 } from './migrations/1733000000001-AddProductSeller';
+import { AddListingDetails1734000000000 } from './migrations/1734000000000-AddListingDetails';
+import { LISTING_BACKFILL_SQL } from './products/listing-backfill';
 
 // Kept outside migrations/: TypeORM loads every file in that folder as a migration.
 
@@ -33,6 +35,25 @@ describe('migrations', () => {
     expect(r.sql()[1]).toBe(
       'CREATE INDEX IF NOT EXISTS "IDX_products_seller_id" ON "products" ("seller_id")',
     );
+  });
+
+  it('AddListingDetails adds the columns idempotently, then backfills them', async () => {
+    const r = await run(new AddListingDetails1734000000000(), 'up');
+    const [alter, ...backfill] = r.sql();
+    for (const column of [
+      '"condition" VARCHAR(20) NOT NULL DEFAULT \'used\'',
+      '"model" VARCHAR(100)',
+      '"ram_gb" INTEGER',
+      '"screen_inches" DECIMAL(3,1)',
+      '"created_at" TIMESTAMPTZ NOT NULL DEFAULT now()',
+    ])
+      expect(alter).toContain(`ADD COLUMN IF NOT EXISTS ${column}`);
+    expect(backfill).toHaveLength(LISTING_BACKFILL_SQL.length);
+    // The backfill only fills what's empty, so it never overwrites a seller's input.
+    for (const sql of backfill) expect(sql).toMatch(/IS NULL|= 'used'/);
+
+    const down = await run(new AddListingDetails1734000000000(), 'down');
+    expect(down.sql()[0]).toContain('DROP COLUMN IF EXISTS "keyboard_layout"');
   });
 
   const env = process.env;

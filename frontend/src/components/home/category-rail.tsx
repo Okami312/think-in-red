@@ -1,15 +1,32 @@
-import { ArrowUpRightIcon } from "lucide-react"
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
-import { useEffect, useRef, useState } from "react"
-import { Link } from "react-router"
-import { SectionHeading } from "@/components/home/reveal-text"
-import { ProductVisual } from "@/components/product-visual"
-import { CATEGORIES, categoryStyle } from "@/lib/categories"
-import { useMediaQuery } from "@/lib/use-media-query"
-import { cn } from "@/lib/utils"
+import { ArrowUpRightIcon } from "lucide-react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { SectionHeading } from "@/components/home/reveal-text";
+import { ProductVisual } from "@/components/product-visual";
+import { CATEGORIES, categoryStyle } from "@/lib/categories";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { cn } from "@/lib/utils";
 
-function CategoryCard({ index, slug, label, blurb, count, className }: {
-  index: number; slug: string; label: string; blurb: string; count?: number; className?: string
+function CategoryCard({
+  index,
+  slug,
+  label,
+  blurb,
+  count,
+  className,
+}: {
+  index: number;
+  slug: string;
+  label: string;
+  blurb: string;
+  count?: number;
+  className?: string;
 }) {
   return (
     <Link
@@ -28,7 +45,9 @@ function CategoryCard({ index, slug, label, blurb, count, className }: {
       <div className="flex items-end justify-between gap-4 p-6">
         <div className="min-w-0">
           <p className="font-mono text-xs text-(--accent)">0{index + 1}</p>
-          <h3 className="mt-1 text-3xl font-semibold tracking-[-0.03em]">{label}</h3>
+          <h3 className="mt-1 text-3xl font-semibold tracking-[-0.03em]">
+            {label}
+          </h3>
           <p className="mt-1 truncate text-sm text-muted-foreground">{blurb}</p>
         </div>
         <span className="flex shrink-0 items-center gap-2">
@@ -43,7 +62,7 @@ function CategoryCard({ index, slug, label, blurb, count, className }: {
         </span>
       </div>
     </Link>
-  )
+  );
 }
 
 /**
@@ -51,29 +70,34 @@ function CategoryCard({ index, slug, label, blurb, count, className }: {
  * Mobile / reduced motion: a native horizontal snap list instead.
  */
 export function CategoryRail({ counts }: { counts?: Record<string, number> }) {
-  const desktop = useMediaQuery("(min-width: 768px)")
-  const reduce = useReducedMotion()
-  const pinned = desktop && !reduce
+  const desktop = useMediaQuery("(min-width: 768px)");
+  const reduce = useReducedMotion();
+  const pinned = desktop && !reduce;
 
-  const section = useRef<HTMLElement>(null)
-  const track = useRef<HTMLDivElement>(null)
-  const [distance, setDistance] = useState(0)
+  const section = useRef<HTMLElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const [distance, setDistance] = useState(0);
 
   // Measured only inside ResizeObserver callbacks, which run after layout, so
   // reading sizes there is free (reading them right after mount, or in a
   // "resize" handler, forces a synchronous layout). The observer fires once on
   // observe(), and again when the track or the viewport changes size.
   useEffect(() => {
-    if (!pinned || !track.current) return
-    const el = track.current
-    const ro = new ResizeObserver(() => setDistance(Math.max(0, el.scrollWidth - window.innerWidth)))
-    ro.observe(el)
-    ro.observe(document.documentElement)
-    return () => ro.disconnect()
-  }, [pinned])
+    if (!pinned || !track.current) return;
+    const el = track.current;
+    const ro = new ResizeObserver(() =>
+      setDistance(Math.max(0, el.scrollWidth - window.innerWidth)),
+    );
+    ro.observe(el);
+    ro.observe(document.documentElement);
+    return () => ro.disconnect();
+  }, [pinned]);
 
-  const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end end"] })
-  const x = useTransform(scrollYProgress, [0, 1], [0, -distance])
+  const { scrollYProgress } = useScroll({
+    target: section,
+    offset: ["start start", "end end"],
+  });
+  const x = useTransform(scrollYProgress, [0, 1], [0, -distance]);
 
   const cards = CATEGORIES.map((c, i) => (
     <CategoryCard
@@ -83,32 +107,45 @@ export function CategoryRail({ counts }: { counts?: Record<string, number> }) {
       label={c.label}
       blurb={c.blurb}
       count={counts?.[c.slug]}
-      className={pinned ? "h-[58vh] w-[min(26rem,70vw)]" : "aspect-4/5 w-[80vw] max-w-sm snap-start"}
+      className={
+        pinned
+          ? "h-[58vh] w-[min(26rem,70vw)]"
+          : "aspect-4/5 w-[80vw] max-w-sm snap-start"
+      }
     />
-  ))
+  ));
 
   const heading = (
     <div className="mx-auto w-full max-w-6xl px-4">
       <SectionHeading index="01" eyebrow="Categories" title="Seven ways in.">
-        <Link to="/shop" className="rounded-full border px-4 py-2 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+        <Link
+          to="/shop"
+          className="rounded-full border px-4 py-2 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
           View All
         </Link>
       </SectionHeading>
     </div>
-  )
+  );
 
   if (!pinned) {
     return (
       // ref even though nothing pins here: useScroll throws if its target is never attached
       <section ref={section} className="py-20">
         {heading}
-        <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 [scrollbar-width:none]">{cards}</div>
+        <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 [scrollbar-width:none]">
+          {cards}
+        </div>
       </section>
-    )
+    );
   }
 
   return (
-    <section ref={section} className="relative" style={{ height: `calc(100vh + ${distance}px)` }}>
+    <section
+      ref={section}
+      className="relative"
+      style={{ height: `calc(100vh + ${distance}px)` }}
+    >
       <div className="sticky top-0 flex h-screen flex-col justify-center overflow-hidden pt-16">
         {heading}
         <motion.div
@@ -130,5 +167,5 @@ export function CategoryRail({ counts }: { counts?: Record<string, number> }) {
         </div>
       </div>
     </section>
-  )
+  );
 }

@@ -25,10 +25,19 @@ describe('ProductEntity', () => {
     });
   });
 
+  // These two match what the migrations create, so `migration:generate --check`
+  // (run in CI) finds no drift.
   it('defaults gallery and specs to empty JSON arrays in the database', () => {
     for (const name of ['gallery', 'specs'] as const) {
       const def = column(name).default as () => string;
-      expect(def()).toBe("'[]'::jsonb");
+      expect(def()).toBe("'[]'");
     }
+  });
+
+  it('names the seller foreign key as the AddProductSeller migration does', () => {
+    const join = getMetadataArgsStorage().joinColumns.find(
+      (j) => j.target === ProductEntity && j.propertyName === 'seller',
+    );
+    expect(join?.foreignKeyConstraintName).toBe('products_seller_id_fkey');
   });
 });

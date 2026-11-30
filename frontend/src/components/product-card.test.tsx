@@ -7,10 +7,27 @@ describe("ProductCard", () => {
   it("shows the product, its category, key specs and price, and links to it", () => {
     renderWithProviders(<ProductCard product={makeProduct({ id: 8 })} />)
     expect(screen.getByRole("heading", { name: "ThinkPad T470" })).toBeInTheDocument()
-    expect(screen.getByText("Laptops")).toBeInTheDocument()
+    expect(screen.getByText("Laptops · Used")).toBeInTheDocument()
+    // No structured specs: falls back to the first spec rows.
     expect(screen.getByText("2017 · Intel Core i5-7300U")).toBeInTheDocument()
     expect(screen.getByText(/199[.,]00/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "ThinkPad T470" })).toHaveAttribute("href", "/products/8")
+  })
+
+  it("summarises structured specs and condition", () => {
+    renderWithProviders(
+      <ProductCard
+        product={makeProduct({
+          condition: "refurbished",
+          cpu: "Intel Core i5-8350U",
+          ram_gb: 16,
+          storage_gb: 1000,
+          screen_inches: 14,
+        })}
+      />,
+    )
+    expect(screen.getByText("Laptops · Refurbished")).toBeInTheDocument()
+    expect(screen.getByText("i5-8350U · 16 GB · 1 TB · 14″")).toBeInTheDocument()
   })
 
   it("adds the product to the cart", async () => {

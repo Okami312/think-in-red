@@ -1,3 +1,4 @@
+import { LISTING_BACKFILL_SQL } from '../products/listing-backfill';
 import { CATALOG } from './catalog';
 
 type Saved = Record<string, unknown>;
@@ -53,6 +54,8 @@ describe('seed script', () => {
     expect(ds.repo.count).toHaveBeenCalledWith({ withDeleted: true });
     const [rows] = ds.repo.save.mock.calls[0] as unknown as [Saved[]];
     expect(rows).toHaveLength(CATALOG.length);
+    // Structured specs (model, CPU, RAM…) are filled from the spec rows.
+    expect(ds.query).toHaveBeenCalledTimes(LISTING_BACKFILL_SQL.length);
     expect(ds.destroy).toHaveBeenCalled();
     expect(console.log).toHaveBeenCalledWith(
       `Seeded ${CATALOG.length} products.`,

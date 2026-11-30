@@ -19,6 +19,14 @@ export function formatDay(value: string) {
   return parseDay(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
 }
 
+/** An ISO timestamp as a local date, e.g. "30 Nov 2026" (or "Nov 2026" with month: true). */
+export function formatDate(iso: string, { month = false } = {}) {
+  const options: Intl.DateTimeFormatOptions = month
+    ? { month: "short", year: "numeric" }
+    : { day: "numeric", month: "short", year: "numeric" }
+  return new Date(iso).toLocaleDateString(undefined, options)
+}
+
 export type Availability =
   | { status: "available" }
   | { status: "out-of-stock" }

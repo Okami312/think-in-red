@@ -1,0 +1,31 @@
+# Render Blueprint for the API: https://render.com/docs/blueprint-spec
+# Create it from the Render dashboard: New → Blueprint → pick this repo.
+# The frontend is on Vercel and the database on Neon, so neither is listed here.
+services:
+  - type: web
+    name: thinkinred-api
+    runtime: docker
+    rootDir: ecommerce-main # only changes in here trigger a deploy
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free # sleeps after 15 min idle; "starter" stays awake
+    region: oregon # put it in the same region as the Neon database
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass # deploy main only after GitHub Actions CI passes
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_MIGRATIONS_RUN
+        value: "true"
+      - key: DATABASE_URL # Neon connection string with sslmode=require
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: CORS_ORIGIN # the Vercel URL, e.g. https://thinkinred.vercel.app
+        sync: false
+      - key: ADMIN_EMAIL # first admin, created by the first migration
+        sync: false
+      - key: ADMIN_PASSWORD # without it the admin gets the insecure default
+        sync: false

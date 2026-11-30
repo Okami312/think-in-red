@@ -7,6 +7,7 @@ import { buildDatabaseOptions } from './config/database.config';
 import { ProductsModule } from './products/products.module';
 import { AuthModule } from './auth/auth.module';
 import { ImagesModule } from './images/images.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ImagesModule } from './images/images.module';
     ProductsModule,
     AuthModule,
     ImagesModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

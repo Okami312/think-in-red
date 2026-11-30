@@ -1,5 +1,6 @@
 import dataSource from '../data-source';
 import { ProductEntity } from '../products/product.entity/product.entity';
+import { backfillListingDetails } from '../products/listing-backfill';
 import { CATALOG } from './catalog';
 
 /**
@@ -41,6 +42,8 @@ async function main() {
       }),
     ),
   );
+  // Condition, model, CPU, RAM, storage and screen come from the spec rows.
+  await backfillListingDetails(dataSource);
   console.log(`Seeded ${CATALOG.length} products.`);
   await dataSource.destroy();
 }

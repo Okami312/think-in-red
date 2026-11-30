@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { ProductPage } from "@/pages/product-page"
 import type { Product } from "@/lib/types"
-import { jsonResponse, makeProduct, mockFetch, renderRoutes, signInAsUser } from "@/test/utils"
+import { jsonResponse, makeProduct, mockFetch, pageOf, renderRoutes, signInAsUser } from "@/test/utils"
 
 jest.mock("sonner", () => ({ toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn(), info: jest.fn() }) }))
 
@@ -25,6 +25,13 @@ function renderProduct(path: string, products: Product[] = [t470, ...related, mo
       if (one) return one()
       const p = products.find((x) => x.id === Number(m[1]))
       return p ? jsonResponse(p) : jsonResponse({ message: "Product with ID 99 not found" }, 404)
+    }
+    const search = /\/products\/search\?(.*)$/.exec(String(url))
+    if (search) {
+      const q = new URLSearchParams(search[1])
+      const limit = Number(q.get("limit") ?? 24)
+      const matches = products.filter((p) => p.category === q.get("category"))
+      return jsonResponse(pageOf(matches.slice(0, limit), { limit, total: matches.length }))
     }
     return jsonResponse(products)
   })
@@ -116,10 +123,11 @@ describe("ProductPage", () => {
     ])
   })
 
-  it("hides specs and related products when there are none", async () => {
+  it("hides related products when there are none; the spec sheet keeps condition and stock", async () => {
     renderProduct("/products/9", [makeProduct({ id: 9, name: "Mouse", category: "mice", specs: [] })])
     await screen.findByRole("heading", { level: 1, name: "Mouse" })
-    expect(screen.queryByRole("heading", { name: "Specifications" })).not.toBeInTheDocument()
+    const sheet = screen.getByRole("heading", { name: "Specifications" }).closest("section")!
+    expect(within(sheet).getAllByRole("term").map((dt) => dt.textContent)).toEqual(["Condition", "In stock"])
     expect(screen.queryByRole("heading", { name: /^More / })).not.toBeInTheDocument()
   })
 
@@ -137,16 +145,55 @@ describe("ProductPage", () => {
     await user.click(screen.getByRole("button", { name: /Try again/i }))
     expect(await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })).toBeInTheDocument()
   })
-  it("names the seller, or the store for its own products", async () => {
-    renderProduct("/products/1", [makeProduct({ id: 1, seller_id: 7, seller: { id: 7, name: "Bob Seller" } })])
-    expect(await screen.findByText("Bob Seller")).toBeInTheDocument()
-    expect(screen.getByText(/Sold by/)).toBeInTheDocument()
+  it("links to the seller's page, with the listing date and without the store's promises", async () => {
+    renderProduct("/products/1", [
+      makeProduct({ id: 1, seller_id: 7, seller: { id: 7, name: "Bob Seller" }, created_at: "2026-11-02T12:00:00Z" }),
+    ])
+    expect(await screen.findByRole("link", { name: "Bob Seller" })).toHaveAttribute("href", "/sellers/7")
+    expect(screen.getByText(/Sold by/)).toHaveTextContent(/Listed .*2026/)
+    expect(screen.queryByText("Tested before shipping")).not.toBeInTheDocument()
+  })
+
+  it("shows the condition, key specs and one merged spec sheet", async () => {
+    renderProduct("/products/1", [
+      makeProduct({
+        id: 1,
+        condition: "refurbished",
+        cpu: "Intel Core i5-7300U",
+        ram_gb: 16,
+        storage_gb: 512,
+        battery_health: 91,
+        keyboard_layout: "de",
+        specs: [
+          { label: "Released", value: "2017" },
+          { label: "Memory", value: "16 GB DDR4" }, // agrees, adds detail: kept
+          { label: "Storage", value: "256 GB SSD" }, // out of date: replaced
+        ],
+      }),
+    ])
+    await screen.findByRole("heading", { level: 1 })
+    expect(screen.getAllByText("Refurbished")).toHaveLength(2) // badge + spec sheet
+    expect(screen.getByText("i5-7300U · 16 GB · 512 GB")).toBeInTheDocument()
+    const rows = within(screen.getByRole("heading", { name: "Specifications" }).closest("section")!)
+      .getAllByRole("term")
+      .map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)
+    expect(rows).toEqual([
+      "Condition: Refurbished",
+      "Processor: Intel Core i5-7300U",
+      "Memory: 16 GB DDR4",
+      "Storage: 512 GB",
+      "Battery health: 91%",
+      "Keyboard: German",
+      "Released: 2017",
+      "In stock: 5",
+    ])
   })
 
   it("shows the store as the seller of its own products", async () => {
     renderProduct("/products/2")
     await screen.findByRole("heading", { level: 1, name: "Laptop 2" })
     expect(screen.getByText(/Sold by/)).toHaveTextContent("Sold by ThinkInRed")
+    expect(screen.getByText("Tested before shipping")).toBeInTheDocument()
   })
 
   it("asks guests to sign in before adding to the cart", async () => {

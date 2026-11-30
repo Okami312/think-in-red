@@ -4,6 +4,9 @@ module.exports = {
   roots: ["<rootDir>/src"],
   testMatch: ["**/*.test.ts", "**/*.test.tsx"],
   setupFilesAfterEnv: ["<rootDir>/src/test/setup.ts"],
+  // Form and page tests type through user-event and take 1–3 s on their own;
+  // with every core busy in a full run they can pass Jest's 5 s default.
+  testTimeout: 15000,
   transform: {
     // SWC (not ts-jest): fast, and independent of the TypeScript version (TS 7).
     "^.+\\.(ts|tsx|js|jsx|mjs)$": "<rootDir>/jest.transform.cjs",
