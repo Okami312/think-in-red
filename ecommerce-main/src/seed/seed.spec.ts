@@ -52,7 +52,7 @@ describe('seed script', () => {
   it('loads the whole catalog into an empty database, then disconnects', async () => {
     await runSeed();
     expect(ds.repo.count).toHaveBeenCalledWith({ withDeleted: true });
-    const [rows] = ds.repo.save.mock.calls[0] as unknown as [Saved[]];
+    const [rows] = ds.repo.save.mock.calls[0];
     expect(rows).toHaveLength(CATALOG.length);
     // Structured specs (model, CPU, RAM…) are filled from the spec rows.
     expect(ds.query).toHaveBeenCalledTimes(LISTING_BACKFILL_SQL.length);
@@ -64,7 +64,7 @@ describe('seed script', () => {
 
   it('maps catalog entries to product rows', async () => {
     await runSeed();
-    const [rows] = ds.repo.save.mock.calls[0] as unknown as [Saved[]];
+    const [rows] = ds.repo.save.mock.calls[0];
     const first = CATALOG[0];
     expect(rows[0]).toEqual({
       name: first.name,

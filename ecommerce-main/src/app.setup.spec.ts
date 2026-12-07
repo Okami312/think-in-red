@@ -26,9 +26,9 @@ describe('configureApp', () => {
   it('allows the local Vite dev server by default', () => {
     const app = fakeApp();
     configureApp(app, {});
-    expect(app.enableCors).toHaveBeenCalledWith(
+    expect(app.enableCors.mock.calls).toContainEqual([
       expect.objectContaining({ origin: ['http://localhost:5173'] }),
-    );
+    ]);
   });
 
   it('reads a comma-separated list of origins from CORS_ORIGIN', () => {
@@ -36,10 +36,13 @@ describe('configureApp', () => {
     configureApp(app, {
       CORS_ORIGIN: 'https://shop.example,https://admin.example',
     });
-    expect(app.enableCors).toHaveBeenCalledWith({
-      origin: ['https://shop.example', 'https://admin.example'],
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
-    });
+    // .mock.calls, not the method itself: lint forbids passing an unbound method to expect()
+    expect(app.enableCors.mock.calls).toContainEqual([
+      {
+        origin: ['https://shop.example', 'https://admin.example'],
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization'],
+      },
+    ]);
   });
 });
