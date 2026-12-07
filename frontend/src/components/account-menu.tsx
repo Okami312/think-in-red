@@ -24,7 +24,7 @@ export function AccountMenu() {
 
   if (!auth.account) {
     return (
-      <Button variant="outline" size="sm" className="rounded-full" onClick={() => open()} aria-label="Sign in">
+      <Button variant="outline" size="sm" onClick={() => open()} aria-label="Sign in">
         <LogInIcon data-icon="inline-start" />
         <span className="hidden sm:inline">Sign In</span>
       </Button>

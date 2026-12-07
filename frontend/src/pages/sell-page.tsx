@@ -38,7 +38,7 @@ function SignInToSell() {
       <span className="flex size-12 items-center justify-center rounded-full bg-muted">
         <StoreIcon className="size-5" aria-hidden />
       </span>
-      <h1 className="text-2xl font-semibold tracking-tight">Sell your gear</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Sell your gear</h1>
       <p className="text-muted-foreground">
         List a laptop, monitor or anything else in a couple of minutes. You need an account so buyers know who's selling.
       </p>
@@ -55,7 +55,7 @@ function SignInToSell() {
 function AdminNotice() {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-16 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">You're signed in as an admin</h1>
+      <h1 className="text-2xl font-bold tracking-tight">You're signed in as an admin</h1>
       <p className="text-muted-foreground">Store products, and every user's listing, are managed in the admin panel.</p>
       <Button asChild>
         <Link to="/admin">
@@ -93,7 +93,7 @@ function MyListings() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My Listings</h1>
+          <h1 className="text-2xl font-bold tracking-tight">My Listings</h1>
           <p className="text-sm text-muted-foreground">Items you're selling. They appear in the shop under your name.</p>
         </div>
         <Button onClick={openCreate}>

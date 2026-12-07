@@ -8,8 +8,8 @@ import { imageSrcSet } from "@/lib/images"
 export const HERO_IMAGE = {
   src: "/products/hero-thinkpad-25.webp",
   srcSet: imageSrcSet("/products/hero-thinkpad-25.webp")!,
-  // The photo sits in the grid's right column (max 34rem), full width on phones.
-  sizes: "(min-width: 1152px) 440px, (min-width: 768px) 38vw, calc(100vw - 2rem)",
+  // The photo overflows the grid's right column by 18% on md+ (~620px wide at max), full width on phones.
+  sizes: "(min-width: 1152px) 620px, (min-width: 768px) 56vw, calc(100vw - 2rem)",
   width: 1400,
   height: 1148,
 }

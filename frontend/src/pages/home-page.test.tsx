@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { useReducedMotion } from "motion/react"
 import { HomePage } from "@/pages/home-page"
 import type { Product } from "@/lib/types"
-import { jsonResponse, makeProduct, mockFetch, mockMatchMedia, renderWithProviders } from "@/test/utils"
+import { jsonResponse, makeProduct, mockFetch, mockMatchMedia, renderWithProviders, signInAsUser } from "@/test/utils"
 
 // Each test chooses whether the visitor prefers reduced motion.
 jest.mock("motion/react", () => ({ ...jest.requireActual("motion/react"), useReducedMotion: jest.fn(() => false) }))
@@ -37,7 +37,7 @@ describe("HomePage", () => {
     const hero = screen.getByRole("heading", { level: 1 }).closest("section")!
     expect(within(hero).getByRole("link", { name: /Shop Laptops/ })).toHaveAttribute("href", "/shop?category=laptops")
     // The hero photo links to the ThinkPad 25 once products load.
-    const photo = screen.getByRole("link", { name: "ThinkPad 25 — 25th-anniversary edition" })
+    const photo = screen.getByRole("link", { name: /^ThinkPad 25, 25th-anniversary edition/ })
     expect(photo).toHaveAttribute("href", "/shop?category=laptops")
     await waitFor(() => expect(photo).toHaveAttribute("href", "/products/1"))
     expect(screen.getByLabelText("3")).toBeInTheDocument() // laptops counted up
@@ -101,6 +101,26 @@ describe("HomePage", () => {
     fail = false
     await user.click(screen.getByRole("button", { name: "Try Again" }))
     expect(await screen.findByRole("link", { name: /View Details/ })).toBeInTheDocument()
+  })
+
+  it("asks guests to sign in before the hero links take them to the shop", async () => {
+    const user = userEvent.setup()
+    const { router } = renderHome()
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!
+    await user.click(within(hero).getByRole("link", { name: /Shop Laptops/ }))
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog).toHaveTextContent("Sign in or create a free account to browse the catalog.")
+    expect(router.state.location.pathname).toBe("/")
+  })
+
+  it("lets signed-in visitors follow the hero links straight away", async () => {
+    signInAsUser()
+    const user = userEvent.setup()
+    const { router } = renderHome()
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!
+    await user.click(within(hero).getByRole("link", { name: "Browse Everything" }))
+    expect(router.state.location.pathname).toBe("/shop")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("ends with links into the catalog", () => {

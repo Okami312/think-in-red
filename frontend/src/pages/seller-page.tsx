@@ -50,7 +50,7 @@ export function SellerPage() {
           </span>
           <div className="min-w-0">
             <p className="font-mono text-xs tracking-[0.2em] text-primary uppercase">Seller</p>
-            <h1 className="truncate text-3xl font-semibold tracking-tight">{seller.data.name}</h1>
+            <h1 className="truncate text-3xl font-bold tracking-tight">{seller.data.name}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <CalendarIcon className="size-4" aria-hidden />

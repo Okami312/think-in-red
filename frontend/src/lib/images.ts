@@ -52,6 +52,20 @@ export function imageSrcSet(url: string | null | undefined): string | undefined 
   ].join(", ")
 }
 
+/**
+ * Scales every width in an <img sizes> value, e.g. for a photo drawn inside padding:
+ * "(min-width: 640px) 50vw, 100vw" × 0.86 → "(min-width: 640px) calc(50vw * 0.86), calc(100vw * 0.86)".
+ */
+export function scaleSizes(sizes: string, factor: number): string {
+  return sizes
+    .split(/,(?![^(]*\))/) // commas inside calc(…) aren't separators
+    .map((part) => {
+      const [, media = "", length] = /^\s*((?:\([^)]*\)\s*(?:and\s*)?)*)(.+?)\s*$/.exec(part)!
+      return `${media}calc(${length} * ${factor})`
+    })
+    .join(", ")
+}
+
 /** All of a product's photos in display order (cover first). */
 export function productPhotos(product: Pick<Product, "image_url" | "gallery">): string[] {
   return [product.image_url, ...product.gallery].filter((x): x is string => !!x)

@@ -112,4 +112,18 @@ describe("StoreLayout", () => {
     scrollTo(500)
     await waitFor(() => expect(screen.getByRole("banner").style.transform).toContain("-140%"))
   })
+
+  it("shows a back-to-top button once scrolled far, which scrolls up and moves focus to the page", async () => {
+    const user = userEvent.setup()
+    const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {})
+    renderStore()
+    expect(screen.queryByRole("button", { name: "Back to top" })).not.toBeInTheDocument()
+    scrollTo(700)
+    await user.click(await screen.findByRole("button", { name: "Back to top" }))
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    expect(screen.getByRole("main")).toHaveFocus()
+    scrollTo(0)
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Back to top" })).not.toBeInTheDocument())
+    scroll.mockRestore()
+  })
 })

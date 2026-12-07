@@ -20,8 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 PHOTOS = ROOT / "public" / "products"
 MANIFEST = ROOT / "src" / "lib" / "image-variants.ts"
 
-# Card slots are ~270 CSS px, product pages ~540, thumbnails 64–80; ×1–3 DPR.
-WIDTHS = [320, 640, 1000]
+# Card slots are ~270 CSS px (full width ~380 on phones), product pages ~540, thumbnails 64–80 (cart, gallery); ×1–3 DPR.
+# Steps of ~10%, so the next size up is never much bigger than the slot (Lighthouse flags >4 KB waste per image).
+WIDTHS = [120, 160, 240, 320, 360, 400, 440, 480, 540, 600, 660, 720, 800, 900, 1000]
 VARIANT = re.compile(r"-w\d+\.webp$")
 QUALITY = 80
 

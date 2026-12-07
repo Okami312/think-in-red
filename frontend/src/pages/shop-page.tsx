@@ -114,7 +114,7 @@ export function ShopPage() {
     <div className="mx-auto max-w-6xl px-4 py-10">
       <header className="mb-8">
         <p className="font-mono text-xs tracking-[0.2em] text-primary uppercase">Shop</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-balance">{current?.label ?? "Everything"}</h1>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance">{current?.label ?? "Everything"}</h1>
         <p className="mt-1 text-muted-foreground">{current?.blurb ?? "Every ThinkPad listing, from the store and from sellers."}</p>
       </header>
 

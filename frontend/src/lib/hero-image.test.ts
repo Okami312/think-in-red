@@ -12,7 +12,7 @@ describe("hero image preload", () => {
   })
 
   it("serves smaller copies to smaller screens", () => {
-    expect(HERO_IMAGE.srcSet).toContain("/products/hero-thinkpad-25-w640.webp 640w")
+    expect(HERO_IMAGE.srcSet).toContain("/products/hero-thinkpad-25-w720.webp 720w")
     expect(HERO_IMAGE.srcSet).toMatch(/\/products\/hero-thinkpad-25\.webp 1400w$/)
   })
 })

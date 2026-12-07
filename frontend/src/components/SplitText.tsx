@@ -36,6 +36,8 @@ export interface SplitTextProps {
   color?: string;
   accentColor?: string;
   onLetterAnimationComplete?: () => void;
+  /** 'hidden' when a parent already carries the accessible name (a span can't take aria-label). */
+  aria?: 'auto' | 'hidden';
 }
 
 type Look = { from: gsap.TweenVars; to: gsap.TweenVars; ease: string | ((t: number) => number) };
@@ -110,7 +112,8 @@ const SplitText = ({
   hoverEffect = 'none',
   color,
   accentColor,
-  onLetterAnimationComplete
+  onLetterAnimationComplete,
+  aria = 'auto'
 }: SplitTextProps) => {
   const ref = useRef<HTMLParagraphElement>(null);
   const completedTextRef = useRef<string | null>(null);
@@ -136,7 +139,7 @@ const SplitText = ({
   }, [fontsLoaded]);
 
   useGSAP(
-    () => {
+    (_context, contextSafe) => {
       const el = ref.current;
       if (!el || !text || !fontsLoaded) return;
       if (!fontsAreLoaded()) {
@@ -195,6 +198,9 @@ const SplitText = ({
       const pointer = { x: 0, y: 0, inside: false };
 
       const reveal = (initial: boolean, vars?: gsap.TimelineVars) => {
+        // Local change: read every piece's transform in one batch before the staggered tween
+        // starts writing, so the reads don't each force a layout (one per letter otherwise).
+        pieces.forEach((piece) => gsap.getProperty(piece, 'x'));
         const accent = liveRef.current.accentColor;
         const tl = gsap.timeline(vars);
         tl.fromTo(
@@ -351,9 +357,16 @@ const SplitText = ({
         if (liveRef.current.trigger === 'click') cycle();
       };
 
-      const splitInstance = new GSAPSplitText(el, {
+      let splitInstance: GSAPSplitText | null = null;
+      let early: IntersectionObserver | null = null;
+      // Local change: splitting measures the text (a forced layout per heading), so 'view'
+      // headings split only once they're within a screen of the viewport, not all on mount.
+      // They stay visibility: hidden until then, so nothing shows unsplit.
+      const start = contextSafe!(() => {
+      splitInstance = new GSAPSplitText(el, {
         type: splitType,
         smartWrap: true,
+        aria,
         autoSplit: splitType === 'lines',
         mask: mask ? unit : undefined,
         linesClass: 'split-line',
@@ -404,6 +417,22 @@ const SplitText = ({
         );
         io.observe(el);
       }
+      });
+
+      if (trigger === 'view' && !revealed) {
+        early = new IntersectionObserver(
+          ([entry]) => {
+            if (!entry.isIntersecting && !(entry.boundingClientRect?.bottom < 0)) return;
+            early?.disconnect();
+            early = null;
+            start();
+          },
+          { rootMargin: '0px 0px 100% 0px' }
+        );
+        early.observe(el);
+      } else {
+        start();
+      }
 
       el.addEventListener('pointerenter', onEnter);
       el.addEventListener('pointermove', onMove);
@@ -412,6 +441,7 @@ const SplitText = ({
 
       return () => {
         cancelAnimationFrame(raf);
+        early?.disconnect();
         io?.disconnect();
         queued?.kill();
         busy?.kill();
@@ -422,7 +452,7 @@ const SplitText = ({
         movers.forEach(node => {
           node.style.translate = '';
         });
-        splitInstance.revert();
+        splitInstance?.revert();
       };
     },
     {

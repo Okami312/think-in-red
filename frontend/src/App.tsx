@@ -44,18 +44,18 @@ export default function App() {
   return (
     // reducedMotion="user": Motion drops transform/layout animation for prefers-reduced-motion
     <MotionConfig reducedMotion="user">
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <AuthDialogProvider>
-            <CartProvider>
-              <RouterProvider router={router} />
-              <Toaster richColors position="top-center" />
-            </CartProvider>
-          </AuthDialogProvider>
-        </AuthProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <AuthDialogProvider>
+              <CartProvider>
+                <RouterProvider router={router} />
+                <Toaster richColors position="top-center" />
+              </CartProvider>
+            </AuthDialogProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
     </MotionConfig>
   )
 }

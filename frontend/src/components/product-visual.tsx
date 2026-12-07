@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { ProductArt } from "@/components/product-art"
 import { categoryStyle } from "@/lib/categories"
-import { imageSrcSet, resolveImageUrl } from "@/lib/images"
+import { imageSrcSet, resolveImageUrl, scaleSizes } from "@/lib/images"
 import { cn } from "@/lib/utils"
 
 /**
@@ -17,6 +17,7 @@ export function ProductVisual({
   animated,
   imageClassName,
   sizes,
+  photoScale = 0.86,
   priority = false,
 }: {
   category: string
@@ -27,10 +28,17 @@ export function ProductVisual({
   animated?: boolean
   imageClassName?: string
   /**
-   * How wide the image is drawn, as an <img sizes> value (e.g. "64px"), so the
+   * How wide this box is drawn, as an <img sizes> value (e.g. "64px"), so the
    * browser picks the smallest copy from the srcset that still looks sharp.
+   * The default 7% padding is taken off here.
    */
   sizes?: string
+  /**
+   * How much of the box's width the photo really covers: 0.86 for the default
+   * p-[7%] padding; pass your own with a different padding in imageClassName, and
+   * less in boxes wider than the photo (object-contain letterboxes it).
+   */
+  photoScale?: number
   /**
    * The page's main image (likely its LCP): load it immediately at high
    * priority instead of lazily.
@@ -60,7 +68,7 @@ export function ProductVisual({
         <img
           src={src}
           srcSet={imageSrcSet(imageUrl)}
-          sizes={sizes}
+          sizes={sizes && scaleSizes(sizes, photoScale)}
           alt={alt}
           width={800}
           height={600}

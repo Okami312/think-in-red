@@ -71,6 +71,12 @@ describe("SplitText as used by the app", () => {
         <SplitText text="Seven ways in." splitType="words" trigger="view" rootMargin="-60px" from={{ yPercent: 110 }} to={{ yPercent: 0 }} />,
       )
       const el = container.firstElementChild as HTMLElement
+      // Not even split (splitting measures text) until it's within a screen of the viewport…
+      expect(options).toMatchObject({ rootMargin: "0px 0px 100% 0px" })
+      expect(el.style.visibility).toBe("hidden")
+      expect(words(el)).toHaveLength(0)
+      act(() => report({ isIntersecting: true }))
+      disconnect.mockClear()
       await waitFor(() => expect(el.style.visibility).not.toBe("hidden"))
       expect(options).toMatchObject({ rootMargin: "0px 0px -60px 0px", threshold: 0.1 })
       // Held hidden below the fold…
@@ -86,6 +92,10 @@ describe("SplitText as used by the app", () => {
       mm = mockMatchMedia()
       render(<SplitText text="Seven ways in." splitType="words" trigger="view" from={{ yPercent: 110 }} to={{ yPercent: 0 }} />)
       await waitFor(() => expect(options).toBeDefined())
+      // Scrolled past counts as near (it splits) and as in view (it plays).
+      act(() => report({ isIntersecting: false, boundingClientRect: { bottom: -50 } as DOMRect }))
+      await waitFor(() => expect(options?.rootMargin).not.toBe("0px 0px 100% 0px"))
+      disconnect.mockClear()
       act(() => report({ isIntersecting: false, boundingClientRect: { bottom: -50 } as DOMRect }))
       expect(disconnect).toHaveBeenCalled()
     })

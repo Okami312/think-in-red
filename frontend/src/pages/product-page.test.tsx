@@ -74,7 +74,7 @@ describe("ProductPage", () => {
     // Thumbnails are decorative (alt=""), so query the elements directly.
     const thumbImages = thumbs.querySelectorAll("img")
     expect(thumbImages).toHaveLength(3)
-    thumbImages.forEach((img) => expect(img).toHaveAttribute("sizes", "80px"))
+    thumbImages.forEach((img) => expect(img).toHaveAttribute("sizes", "calc(80px * 0.86)"))
   })
 
   it("hides the thumbnail strip with fewer than two photos", async () => {

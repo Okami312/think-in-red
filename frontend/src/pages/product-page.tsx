@@ -108,7 +108,7 @@ function GuestLimitReached() {
       <span className="flex size-12 items-center justify-center rounded-full bg-muted">
         <LockIcon className="size-5" aria-hidden />
       </span>
-      <h1 className="text-2xl font-semibold tracking-tight">Sign in to keep browsing</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Sign in to keep browsing</h1>
       <p className="text-muted-foreground">{reason}</p>
       <div className="flex gap-2">
         <Button onClick={() => open({ reason })}>Sign In</Button>
@@ -154,7 +154,7 @@ function ProductDetails({ product }: { product: Product }) {
         <ProductGallery product={product} />
 
         <div className="animate-enter flex min-w-0 flex-col" style={{ "--delay": "60ms" } as React.CSSProperties}>
-          <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{product.name}</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">{product.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <Badge variant="secondary" className="font-normal">
               {conditionLabel(product.condition)}
@@ -245,7 +245,7 @@ function ProductDetails({ product }: { product: Product }) {
 
       {related.length > 0 && (
         <section className="mt-16">
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">More {categoryLabel(product.category)}</h2>
+          <h2 className="mb-6 text-xl font-bold tracking-tight">More {categoryLabel(product.category)}</h2>
           <ProductGrid products={related} />
         </section>
       )}
@@ -276,11 +276,12 @@ function ProductGallery({ product }: { product: Product }) {
               imageUrl={current}
               alt={active === 0 ? product.name : `${product.name} — image ${active + 1}`}
               // The page's LCP image: half of the 72rem layout from md up.
-              sizes="(min-width: 1152px) 540px, (min-width: 768px) 46vw, 100vw"
+              sizes="(min-width: 1152px) 540px, (min-width: 768px) 46vw, calc(100vw - 2rem)"
               priority
               className="size-full"
               artClassName="w-3/4"
               imageClassName="p-[6%]"
+              photoScale={0.88}
             />
           </motion.div>
         </AnimatePresence>

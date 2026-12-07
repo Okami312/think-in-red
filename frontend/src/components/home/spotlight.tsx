@@ -26,7 +26,7 @@ export function Spotlight({ product }: { product: Product }) {
               category={product.category}
               imageUrl={product.image_url}
               alt={product.name}
-              sizes="(min-width: 1152px) 540px, (min-width: 768px) 46vw, 100vw"
+              sizes="(min-width: 1152px) 540px, (min-width: 768px) 46vw, calc(100vw - 2rem)"
               className="aspect-square h-full w-full rounded-3xl border md:aspect-auto"
               artClassName="w-4/5"
             />
@@ -69,7 +69,7 @@ export function Spotlight({ product }: { product: Product }) {
             transition={{ duration: 0.6, ease: EASE_OUT }}
           >
             <span className="font-mono text-4xl tabular-nums">{formatPrice(product.price, product.currency)}</span>
-            <Button size="lg" className="h-11 rounded-full px-5" asChild>
+            <Button size="lg" className="h-11 px-6" asChild>
               <Link to={`/products/${product.id}`}>
                 View Details
                 <ArrowRightIcon data-icon="inline-end" />

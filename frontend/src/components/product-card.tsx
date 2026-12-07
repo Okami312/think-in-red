@@ -41,7 +41,7 @@ export function ProductCard({
       exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.18 } }}
       whileHover={{ y: -4, transition: { duration: 0.25, ease: EASE_OUT } }}
       transition={{ duration: 0.6, ease: EASE_OUT, delay: (index % 4) * 0.07 }}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card transition-[border-color,box-shadow] duration-300 hover:border-(--accent)/50 hover:shadow-xl hover:shadow-(--accent)/10 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50"
+      className="group relative flex flex-col overflow-hidden rounded-xl bg-card shadow-(--shadow-card) transition-[translate,box-shadow,border-color] duration-400 ease-(--ease-out) hover:-translate-y-1 hover:shadow-(--shadow-card-hover) motion-reduce:hover:translate-y-0 dark:border dark:hover:border-(--accent)/50 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50"
       style={categoryStyle(product.category)}
     >
       <ProductVisual
@@ -49,8 +49,10 @@ export function ProductCard({
         imageUrl={product.image_url}
         alt={product.name}
         // Matches ProductGrid's columns inside the 72rem page width.
-        sizes="(min-width: 1280px) 270px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+        sizes="(min-width: 1280px) 270px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 2rem)"
         priority={priority}
+        // 4:3 box, but most photos are ~5:4, so they fill its height and ~80% of its width
+        photoScale={0.8}
         className="aspect-4/3 border-b"
         artClassName="transition-transform duration-700 ease-(--ease-out) group-hover:scale-110"
       />

@@ -37,7 +37,7 @@ export function SectionHeading({
           from={{ yPercent: 110 }}
           to={{ yPercent: 0 }}
           accentColor={ACCENT_HEX}
-          className="mt-3 block text-4xl leading-[0.95] font-semibold tracking-[-0.04em] text-balance sm:text-6xl"
+          className="mt-3 block text-4xl leading-[1.05] font-bold tracking-[-0.03em] text-balance sm:text-6xl"
         />
       </div>
       {children}

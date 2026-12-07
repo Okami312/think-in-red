@@ -69,7 +69,8 @@ describe("ProductVisual", () => {
     render(<ProductVisual category="laptops" imageUrl="/products/t470.webp" alt="T470" sizes="64px" />)
     const img = screen.getByRole("img", { name: "T470" })
     expect(img).toHaveAttribute("srcset", expect.stringContaining("/products/t470-w320.webp 320w"))
-    expect(img).toHaveAttribute("sizes", "64px")
+    // the photo is drawn inside 7% padding, so it asks for 86% of the slot
+    expect(img).toHaveAttribute("sizes", "calc(64px * 0.86)")
     expect(img).toHaveAttribute("loading", "lazy")
     expect(img).not.toHaveAttribute("fetchpriority")
   })

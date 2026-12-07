@@ -117,7 +117,7 @@ export function PhotoManager({
       >
         {value.map((photo, i) => (
           <figure key={photo} className="group relative overflow-hidden rounded-lg border">
-            <ProductVisual category={category} imageUrl={photo} alt={`Photo ${i + 1}`} sizes="(min-width: 640px) 160px, 45vw" className="aspect-4/3" imageClassName="p-1.5 drop-shadow-none" />
+            <ProductVisual category={category} imageUrl={photo} alt={`Photo ${i + 1}`} sizes="(min-width: 640px) 160px, 45vw" className="aspect-4/3" imageClassName="p-1.5 drop-shadow-none" photoScale={0.92} />
             {i === 0 && (
               <Badge className="absolute top-1.5 left-1.5 gap-1">
                 <StarIcon className="size-3" aria-hidden />

@@ -1,5 +1,5 @@
-import { MenuIcon } from "lucide-react"
-import { motion, useMotionValueEvent, useScroll } from "motion/react"
+import { ArrowUpIcon, MenuIcon } from "lucide-react"
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react"
 import { useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from "react-router"
 import { AccountMenu } from "@/components/account-menu"
@@ -56,11 +56,21 @@ export function StoreLayout() {
   const { scrollY } = useScroll()
   const [scrolled, setScrolled] = useState(false)
   const [hidden, setHidden] = useState(false)
+  const [showTop, setShowTop] = useState(false)
   useMotionValueEvent(scrollY, "change", (y) => {
     const prev = scrollY.getPrevious() ?? 0
     setScrolled(y > 24)
     setHidden(y > 240 && y > prev && !menuOpen)
+    setShowTop(y > 600)
   })
+
+  const backToTop = () => {
+    // Lenis runs only for fine pointers without reduced motion; otherwise scroll natively
+    if (window.__lenis) window.__lenis.scrollTo(0)
+    else window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+    // the button disappears at the top, so hand focus to the page instead of losing it
+    document.getElementById("main")?.focus({ preventScroll: true })
+  }
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -80,7 +90,7 @@ export function StoreLayout() {
       >
         <div
           className={cn(
-            "mx-auto flex h-12 max-w-6xl items-center gap-3 rounded-full border px-2 pl-4 transition-[background-color,border-color,box-shadow] duration-300",
+            "mx-auto flex h-12 max-w-6xl items-center gap-3 rounded-xl border px-2 pl-4 transition-[background-color,border-color,box-shadow] duration-300",
             scrolled
               ? "border-border bg-background/70 shadow-lg shadow-black/10 backdrop-blur-xl"
               : "border-transparent bg-transparent",
@@ -88,7 +98,7 @@ export function StoreLayout() {
         >
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="-ml-2 rounded-full lg:hidden" aria-label="Open menu">
+              <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" aria-label="Open menu">
                 <MenuIcon />
               </Button>
             </SheetTrigger>
@@ -114,10 +124,10 @@ export function StoreLayout() {
           <CategoryNav className="mx-auto hidden items-center lg:flex" />
 
           <div className="ml-auto flex items-center gap-1 lg:ml-0">
-            <Button variant="ghost" size="sm" className="hidden rounded-full sm:inline-flex" asChild>
+            <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
               <Link to="/shop">Shop All</Link>
             </Button>
-            <Button variant="ghost" size="sm" className="hidden rounded-full sm:inline-flex" asChild>
+            <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
               <Link to="/sell">Sell</Link>
             </Button>
             <ThemeToggle />
@@ -133,6 +143,28 @@ export function StoreLayout() {
           <Outlet />
         </div>
       </main>
+
+      <AnimatePresence>
+        {showTop && (
+          <motion.div
+            className="fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6"
+            initial={{ opacity: 0, y: 12, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.9 }}
+            transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+          >
+            <Button
+              variant="outline"
+              size="icon-lg"
+              aria-label="Back to top"
+              onClick={backToTop}
+              className="size-11 bg-card shadow-(--shadow-card) hover:-translate-y-0.5 hover:shadow-(--shadow-card-hover) motion-reduce:hover:translate-y-0"
+            >
+              <ArrowUpIcon />
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <footer className="border-t bg-muted/30">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-[1.4fr_1fr_1fr]">

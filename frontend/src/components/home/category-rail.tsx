@@ -120,7 +120,7 @@ export function CategoryRail({ counts }: { counts?: Record<string, number> }) {
       <SectionHeading index="01" eyebrow="Categories" title="Seven ways in.">
         <Link
           to="/shop"
-          className="rounded-full border px-4 py-2 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="rounded-lg border px-4 py-2 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           View All
         </Link>
