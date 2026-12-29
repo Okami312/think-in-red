@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { SellerPage } from "@/pages/seller-page"
 import { jsonResponse, makeProduct, mockFetch, pageOf, renderRoutes } from "@/test/utils"
@@ -7,7 +7,12 @@ const bob = { id: 7, name: "Bob Seller", member_since: "2026-03-15T10:00:00Z", l
 
 function renderSeller(
   path = "/sellers/7",
-  { listings = 2, total, profile = jsonResponse(bob) }: { listings?: number; total?: number; profile?: Promise<Response> } = {},
+  {
+    listings = 2,
+    total,
+    profile = jsonResponse(bob),
+    cover,
+  }: { listings?: number; total?: number; profile?: Promise<Response>; cover?: string } = {},
 ) {
   const fetchMock = mockFetch()
   fetchMock.mockImplementation((url) => {
@@ -16,7 +21,7 @@ function renderSeller(
     if (u.pathname.startsWith("/users/")) return jsonResponse({ message: "Seller with ID 99 not found" }, 404)
     const page = Number(u.searchParams.get("page") ?? 1)
     const items = Array.from({ length: listings }, (_, i) =>
-      makeProduct({ id: page * 100 + i, name: `Bob's laptop ${page}-${i + 1}`, seller_id: 7 }),
+      makeProduct({ id: page * 100 + i, name: `Bob's laptop ${page}-${i + 1}`, seller_id: 7, image_url: cover }),
     )
     return jsonResponse(pageOf(items, { page, limit: 12, total: total ?? listings }))
   })
@@ -26,7 +31,7 @@ function renderSeller(
 
 describe("SellerPage", () => {
   it("shows the seller and their newest listings first", async () => {
-    const { fetchMock } = renderSeller()
+    const { fetchMock } = renderSeller("/sellers/7", { cover: "/images/bob-cover" })
     expect(await screen.findByRole("heading", { level: 1, name: "Bob Seller" })).toBeInTheDocument()
     expect(screen.getByText(/Member since/)).toHaveTextContent(/2026/)
     expect(screen.getByText("14 listings")).toBeInTheDocument()
@@ -35,6 +40,15 @@ describe("SellerPage", () => {
     const search = fetchMock.mock.calls.map(([url]) => String(url)).find((u) => u.includes("/products/search"))
     expect(search).toContain("seller_id=7")
     expect(search).toContain("sort=newest")
+
+    await waitFor(() => expect(document.title).toBe("Bob Seller · ThinkInRed"))
+    expect(document.head.querySelector('meta[property="og:type"]')?.getAttribute("content")).toBe("profile")
+    expect(document.head.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe(
+      "http://api.test/images/bob-cover",
+    )
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
+      "http://site.test/sellers/7",
+    )
   })
 
   it("pages through a long list of listings", async () => {

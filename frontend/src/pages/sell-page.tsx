@@ -6,6 +6,7 @@ import { DeleteProductDialog } from "@/components/delete-product-dialog"
 import { ErrorState } from "@/components/error-state"
 import { ProductFormDialog } from "@/components/product-form-dialog"
 import { ProductVisual } from "@/components/product-visual"
+import { Seo } from "@/components/seo"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/lib/auth"
@@ -22,6 +23,11 @@ export function SellPage() {
   const auth = useAuth()
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
+      <Seo
+        title="Sell Your Gear"
+        description="List pre-owned ThinkPads, ThinkCentre desktops, monitors and accessories on ThinkInRed."
+        noIndex
+      />
       {!auth.account ? <SignInToSell /> : auth.isAdmin ? <AdminNotice /> : <MyListings />}
     </div>
   )

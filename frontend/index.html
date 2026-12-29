@@ -5,13 +5,12 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#121216" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- The text font (Latin, all weights). Found only after the CSS loads otherwise;
-         the hero headline waits for it before animating in. Vite rewrites the path. -->
+    <!-- The text font (Latin, all weights). Found only after the CSS loads otherwise. Vite rewrites the path. -->
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" />
     <!-- The API is another origin in production; open the connection before the JS asks for products. -->
     <link rel="preconnect" href="%VITE_API_URL%" crossorigin />
-    <title>ThinkInRed — ThinkPad laptops, monitors &amp; gear</title>
-    <meta name="description" content="A portfolio e-commerce demo for pre-owned ThinkPad gear from 2010–2020: laptops, ThinkCentre desktops, monitors, keyboards, mice and bags." />
+    <title data-static-seo="true">ThinkInRed — ThinkPad laptops, monitors &amp; gear</title>
+    <meta name="description" data-static-seo="true" content="A portfolio e-commerce demo for pre-owned ThinkPad gear from 2010–2020: laptops, ThinkCentre desktops, monitors, keyboards, mice and bags." />
       <script>
       try {
         var t = localStorage.getItem("ecommerce.theme");
@@ -20,15 +19,21 @@
       } catch (e) {}
     </script>
     <script>
-      // The home hero photo is the LCP element but only appears once the JS
-      // bundle runs. Start downloading it now, on the home page only.
+      // The home hero background is the LCP element but only appears once the JS
+      // bundle runs. Start downloading it now, on the home page only, picking the
+      // variant that matches the stored theme (same condition as the script above).
       // Keep in sync with src/lib/hero-image.ts (a test checks).
       if (location.pathname === "/") {
+        var t = null;
+        try { t = localStorage.getItem("ecommerce.theme"); } catch (e) {}
+        var dark = t !== "light" && (t !== "system" || matchMedia("(prefers-color-scheme: dark)").matches);
         var hero = document.createElement("link");
         hero.rel = "preload";
         hero.as = "image";
-        hero.setAttribute("imagesrcset", "/products/hero-thinkpad-25-w120.webp 120w, /products/hero-thinkpad-25-w160.webp 160w, /products/hero-thinkpad-25-w240.webp 240w, /products/hero-thinkpad-25-w320.webp 320w, /products/hero-thinkpad-25-w360.webp 360w, /products/hero-thinkpad-25-w400.webp 400w, /products/hero-thinkpad-25-w440.webp 440w, /products/hero-thinkpad-25-w480.webp 480w, /products/hero-thinkpad-25-w540.webp 540w, /products/hero-thinkpad-25-w600.webp 600w, /products/hero-thinkpad-25-w660.webp 660w, /products/hero-thinkpad-25-w720.webp 720w, /products/hero-thinkpad-25-w800.webp 800w, /products/hero-thinkpad-25-w900.webp 900w, /products/hero-thinkpad-25-w1000.webp 1000w, /products/hero-thinkpad-25.webp 1400w");
-        hero.setAttribute("imagesizes", "(min-width: 1152px) 620px, (min-width: 768px) 56vw, calc(100vw - 2rem)");
+        hero.setAttribute("imagesrcset", dark
+          ? "/products/hero-x1-carbon-dark-w120.webp 120w, /products/hero-x1-carbon-dark-w160.webp 160w, /products/hero-x1-carbon-dark-w240.webp 240w, /products/hero-x1-carbon-dark-w320.webp 320w, /products/hero-x1-carbon-dark-w360.webp 360w, /products/hero-x1-carbon-dark-w400.webp 400w, /products/hero-x1-carbon-dark-w440.webp 440w, /products/hero-x1-carbon-dark-w480.webp 480w, /products/hero-x1-carbon-dark-w540.webp 540w, /products/hero-x1-carbon-dark-w600.webp 600w, /products/hero-x1-carbon-dark-w660.webp 660w, /products/hero-x1-carbon-dark-w720.webp 720w, /products/hero-x1-carbon-dark-w800.webp 800w, /products/hero-x1-carbon-dark-w900.webp 900w, /products/hero-x1-carbon-dark-w1000.webp 1000w, /products/hero-x1-carbon-dark.webp 1600w"
+          : "/products/hero-x1-carbon-light-w120.webp 120w, /products/hero-x1-carbon-light-w160.webp 160w, /products/hero-x1-carbon-light-w240.webp 240w, /products/hero-x1-carbon-light-w320.webp 320w, /products/hero-x1-carbon-light-w360.webp 360w, /products/hero-x1-carbon-light-w400.webp 400w, /products/hero-x1-carbon-light-w440.webp 440w, /products/hero-x1-carbon-light-w480.webp 480w, /products/hero-x1-carbon-light-w540.webp 540w, /products/hero-x1-carbon-light-w600.webp 600w, /products/hero-x1-carbon-light-w660.webp 660w, /products/hero-x1-carbon-light-w720.webp 720w, /products/hero-x1-carbon-light-w800.webp 800w, /products/hero-x1-carbon-light-w900.webp 900w, /products/hero-x1-carbon-light-w1000.webp 1000w, /products/hero-x1-carbon-light.webp 1600w");
+        hero.setAttribute("imagesizes", "100vw");
         hero.setAttribute("fetchpriority", "high");
         document.head.appendChild(hero);
       }

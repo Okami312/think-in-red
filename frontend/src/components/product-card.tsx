@@ -3,7 +3,9 @@ import { motion } from "motion/react"
 import { Link } from "react-router"
 import { toast } from "sonner"
 import { AvailabilityBadge } from "@/components/availability-badge"
+import { CompareButton } from "@/components/compare-button"
 import { ProductVisual } from "@/components/product-visual"
+import { WishlistButton } from "@/components/wishlist-button"
 import { Button } from "@/components/ui/button"
 import { useRequireAccount } from "@/lib/auth-dialog"
 import { useCart } from "@/lib/cart"
@@ -56,6 +58,8 @@ export function ProductCard({
         className="aspect-4/3 border-b"
         artClassName="transition-transform duration-700 ease-(--ease-out) group-hover:scale-110"
       />
+      <CompareButton product={product} className="absolute top-3 left-3" />
+      <WishlistButton product={product} className="absolute top-3 right-3" />
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

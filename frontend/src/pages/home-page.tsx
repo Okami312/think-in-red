@@ -1,12 +1,14 @@
 import { ErrorState } from "@/components/error-state"
 import { CategoryRail } from "@/components/home/category-rail"
 import { DecadeTimeline } from "@/components/home/decade-timeline"
+import { FeaturedProductsCarousel } from "@/components/home/featured-products-carousel"
 import { Hero } from "@/components/home/hero"
 import { ModelMarquee } from "@/components/home/model-marquee"
-import { Outro } from "@/components/home/outro"
 import { SectionHeading } from "@/components/home/reveal-text"
 import { Spotlight } from "@/components/home/spotlight"
-import { ProductGrid, ProductGridSkeleton } from "@/components/product-grid"
+import { ProductGridSkeleton } from "@/components/product-grid"
+import { RecentlyViewedCarousel } from "@/components/recently-viewed-carousel"
+import { Seo } from "@/components/seo"
 import { useProducts } from "@/lib/products"
 
 export function HomePage() {
@@ -20,6 +22,7 @@ export function HomePage() {
 
   return (
     <>
+      <Seo />
       <Hero products={products} />
       {products && <ModelMarquee products={products} />}
       <CategoryRail counts={counts} />
@@ -33,7 +36,7 @@ export function HomePage() {
         ) : isPending ? (
           <ProductGridSkeleton count={4} />
         ) : featured.length > 0 ? (
-          <ProductGrid products={featured.filter((p) => p !== spotlight).slice(0, 4)} />
+          <FeaturedProductsCarousel products={featured.filter((p) => p !== spotlight)} />
         ) : (
           <p className="text-sm text-muted-foreground">
             Nothing featured yet — mark products as featured in the admin panel.
@@ -41,7 +44,7 @@ export function HomePage() {
         )}
       </section>
 
-      <Outro />
+      <RecentlyViewedCarousel className="mx-auto mt-0 max-w-6xl px-4 pb-24" />
     </>
   )
 }

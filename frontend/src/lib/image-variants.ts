@@ -21,6 +21,46 @@ export const IMAGE_VARIANTS: Record<string, { width: number; variants: number[] 
       1000
     ]
   },
+  "hero-x1-carbon-dark.webp": {
+    "width": 1600,
+    "variants": [
+      120,
+      160,
+      240,
+      320,
+      360,
+      400,
+      440,
+      480,
+      540,
+      600,
+      660,
+      720,
+      800,
+      900,
+      1000
+    ]
+  },
+  "hero-x1-carbon-light.webp": {
+    "width": 1600,
+    "variants": [
+      120,
+      160,
+      240,
+      320,
+      360,
+      400,
+      440,
+      480,
+      540,
+      600,
+      660,
+      720,
+      800,
+      900,
+      1000
+    ]
+  },
   "t470-2.webp": {
     "width": 1370,
     "variants": [

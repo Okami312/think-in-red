@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { AccountMenu } from "@/components/account-menu"
-import { jsonResponse, mockFetch, renderWithProviders, signInAsAdmin, signInAsUser } from "@/test/utils"
+import { jsonResponse, makeProduct, mockFetch, renderWithProviders, signInAsAdmin, signInAsUser } from "@/test/utils"
 
 const session = (name = "Bob") => ({
   access_token: "a.eyJleHAiOjk5OTk5OTk5OTl9.b",
@@ -92,8 +92,13 @@ describe("AccountMenu and the sign-in modal", () => {
   it("gives users their listings and sign-out", async () => {
     const user = userEvent.setup()
     signInAsUser({ name: "Bob Seller" })
+    localStorage.setItem("ecommerce.wishlist", JSON.stringify({ 7: [makeProduct({ id: 8 })] }))
     renderWithProviders(<AccountMenu />)
     await user.click(screen.getByRole("button", { name: "Account: Bob Seller" }))
+    expect(screen.getByRole("menuitem", { name: "Order History" })).toHaveAttribute("href", "/orders")
+    const wishlistLink = screen.getByRole("menuitem", { name: /Wishlist/ })
+    expect(wishlistLink).toHaveAttribute("href", "/wishlist")
+    expect(wishlistLink).toHaveTextContent("1")
     expect(screen.getByRole("menuitem", { name: "My Listings" })).toHaveAttribute("href", "/sell")
     expect(screen.getByRole("menuitem", { name: "Sell an Item" })).toHaveAttribute("href", "/sell?new=1")
     expect(screen.queryByRole("menuitem", { name: "Admin Panel" })).not.toBeInTheDocument()
@@ -109,6 +114,8 @@ describe("AccountMenu and the sign-in modal", () => {
     renderWithProviders(<AccountMenu />)
     await user.click(screen.getByRole("button", { name: "Account: Admin User" }))
     expect(screen.getByRole("menuitem", { name: "Admin Panel" })).toHaveAttribute("href", "/admin")
+    expect(screen.getByRole("menuitem", { name: "Order History" })).toHaveAttribute("href", "/orders")
+    expect(screen.getByRole("menuitem", { name: "Wishlist" })).toHaveAttribute("href", "/wishlist")
     expect(screen.queryByRole("menuitem", { name: "My Listings" })).not.toBeInTheDocument()
   })
 })

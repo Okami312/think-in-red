@@ -1,18 +1,18 @@
-import { PackageSearchIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react"
+import { PackageSearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router"
 import { ErrorState } from "@/components/error-state"
 import { Pagination } from "@/components/pagination"
+import { Seo } from "@/components/seo"
+import { SearchAutocomplete } from "@/components/search-autocomplete"
 import { ProductGrid, ProductGridSkeleton } from "@/components/product-grid"
 import { ShopFilters, type FilterChanges } from "@/components/shop-filters"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { CATEGORIES, categoryStyle } from "@/lib/categories"
-import { hasComputerSpecs } from "@/lib/listing"
+import { CATEGORIES } from "@/lib/categories"
 import { SEARCH_SORTS, useProductSearch } from "@/lib/products"
-import { activeFilters, searchFromParams, SPEC_FILTER_KEYS, type ActiveFilter } from "@/lib/search-params"
+import { activeFilters, searchFromParams, type ActiveFilter } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 const PAGE_SIZE = 24
@@ -41,13 +41,6 @@ export function ShopPage() {
     }, options)
   }
 
-  function selectCategory(slug: string | null) {
-    const changes: Record<string, string | null> = { category: slug, model: null } // models differ per category
-    // Leaving computers: their spec filters would silently match nothing.
-    if (!hasComputerSpecs(slug)) for (const key of SPEC_FILTER_KEYS) changes[key] = null
-    update(changes)
-  }
-
   function removeChip(chip: ActiveFilter) {
     if (chip.key === "condition") {
       const rest = (search.condition ?? []).filter((c) => c !== chip.value)
@@ -64,6 +57,12 @@ export function ShopPage() {
   const urlSearch = params.get("q") ?? ""
   const location = useLocation()
   const [text, setText] = useState(urlSearch)
+
+  function commitSearch(value: string) {
+    const query = value.trim()
+    setText(query)
+    update({ q: query || null })
+  }
 
   useEffect(() => {
     if (text === urlSearch) return
@@ -112,34 +111,19 @@ export function ShopPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      <Seo
+        title={current?.label ?? "Everything"}
+        description={
+          current
+            ? `${current.blurb}. Browse pre-owned ${current.label.toLowerCase()} from the store and independent sellers.`
+            : "Every ThinkPad listing, from the store and from sellers."
+        }
+      />
       <header className="mb-8">
         <p className="font-mono text-xs tracking-[0.2em] text-primary uppercase">Shop</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance">{current?.label ?? "Everything"}</h1>
         <p className="mt-1 text-muted-foreground">{current?.blurb ?? "Every ThinkPad listing, from the store and from sellers."}</p>
       </header>
-
-      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Categories">
-        {[{ slug: null, label: "All" }, ...CATEGORIES].map((c) => (
-          <Button
-            key={c.slug ?? "all"}
-            role="tab"
-            aria-selected={category === c.slug}
-            size="sm"
-            variant="outline"
-            style={c.slug ? categoryStyle(c.slug) : ({ "--accent": "var(--foreground)" } as React.CSSProperties)}
-            className={cn(
-              "rounded-full",
-              category === c.slug
-                ? "border-(--accent) bg-(--accent)/15 text-foreground hover:bg-(--accent)/20"
-                : "text-muted-foreground hover:border-(--accent)/50",
-            )}
-            onClick={() => selectCategory(c.slug)}
-          >
-            {c.slug && <span className="size-1.5 rounded-full bg-(--accent)" aria-hidden />}
-            {c.label}
-          </Button>
-        ))}
-      </div>
 
       <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
         <aside className="hidden lg:block" aria-label="Filters">
@@ -148,20 +132,7 @@ export function ShopPage() {
 
         <div ref={resultsRef} className="min-w-0 scroll-mt-24">
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                type="search"
-                name="q"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Search models, CPUs or specs…"
-                aria-label="Search products"
-                className="pl-8"
-              />
-            </div>
+            <SearchAutocomplete search={search} value={text} onValueChange={setText} onCommit={commitSearch} />
             <div className="flex gap-2">
               <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
                 <SheetTrigger asChild>

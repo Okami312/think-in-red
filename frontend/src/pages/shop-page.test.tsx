@@ -38,9 +38,11 @@ function fakeApi(products: Product[] = catalog) {
   return fetchMock
 }
 
-/** Query parameters of the most recent search request. */
+/** Query parameters of the latest full catalog request, excluding the 6-item autocomplete query. */
 function lastSearch(fetchMock: ReturnType<typeof mockFetch>) {
-  const urls = fetchMock.mock.calls.map(([url]) => new URL(String(url))).filter((u) => u.pathname === "/products/search")
+  const urls = fetchMock.mock.calls
+    .map(([url]) => new URL(String(url)))
+    .filter((u) => u.pathname === "/products/search" && u.searchParams.get("limit") === "24")
   return Object.fromEntries(urls.at(-1)!.searchParams)
 }
 
@@ -67,16 +69,20 @@ describe("ShopPage", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Mice" })).toBeInTheDocument()
     await waitFor(() => expect(productNames()).toEqual(["ThinkPad Bluetooth Silent Mouse"]))
     expect(lastSearch(fetchMock)).toMatchObject({ category: "mice" })
+    await waitFor(() => expect(document.title).toBe("Mice · ThinkInRed"))
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
+      "http://site.test/shop?category=mice",
+    )
+    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute("content")).toBe(
+      "http://site.test/shop?category=mice",
+    )
   })
 
-  it("switches category with the tabs, dropping filters that don't apply", async () => {
-    const user = userEvent.setup()
-    const { router } = renderShop("/shop?category=laptops&min_ram=16&condition=used")
-    await screen.findByText("ThinkPad T470")
-    await user.click(screen.getByRole("tab", { name: "Mice" }))
-    await waitFor(() => expect(productNames()).toEqual(["ThinkPad Bluetooth Silent Mouse"]))
-    // RAM means nothing for a mouse; condition still does.
-    expect(router.state.location.search).toBe("?category=mice&condition=used")
+  it("leaves category navigation to the header instead of duplicate tabs", async () => {
+    renderShop("/shop?category=laptops")
+    expect(await screen.findByRole("heading", { level: 1, name: "Laptops" })).toBeInTheDocument()
+    expect(screen.queryByRole("tablist", { name: "Categories" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("tab", { name: "Mice" })).not.toBeInTheDocument()
   })
 
   it("searches through the API once typing pauses", async () => {
@@ -86,6 +92,23 @@ describe("ShopPage", () => {
     await user.type(screen.getByLabelText("Search products"), "quadro")
     await waitFor(() => expect(productNames()).toEqual(["ThinkPad W530"]))
     expect(lastSearch(fetchMock)).toMatchObject({ q: "quadro" })
+  })
+
+  it("commits an autocomplete suggestion to the URL catalog search", async () => {
+    const user = userEvent.setup()
+    const { router, fetchMock } = renderShop()
+    await screen.findByText("ThinkPad T470")
+    const input = screen.getByRole("combobox", { name: "Search products" })
+
+    await user.type(input, "w530")
+    const option = await screen.findByRole("option", { name: /ThinkPad W530/ }, { timeout: 3000 })
+    await user.click(option)
+
+    expect(input).toHaveValue("ThinkPad W530")
+    expect(new URLSearchParams(router.state.location.search).get("q")).toBe("ThinkPad W530")
+    await waitFor(() => expect(productNames()).toEqual(["ThinkPad W530"]))
+    expect(lastSearch(fetchMock)).toMatchObject({ q: "ThinkPad W530", limit: "24" })
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument()
   })
 
   it("shows an empty state with a way back", async () => {
@@ -176,6 +199,9 @@ describe("ShopPage", () => {
     await user.click(screen.getByRole("combobox", { name: "Memory" }))
     await user.click(screen.getByRole("option", { name: "16 GB or more" }))
     await user.click(screen.getByRole("combobox", { name: "Model" }))
+    const modelMenu = await screen.findByRole("listbox")
+    expect(modelMenu).toHaveClass("w-(--radix-select-trigger-width)")
+    expect(modelMenu.querySelector('[data-position="popper"]')).not.toBeNull()
     await user.click(await screen.findByRole("option", { name: "W530" }))
     expect(router.state.location.search).toBe("?category=laptops&min_ram=16&model=W530")
     await waitFor(() => expect(lastSearch(fetchMock)).toMatchObject({ min_ram: "16", model: "W530" }))

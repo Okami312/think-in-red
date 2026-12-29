@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { ProductPage } from "@/pages/product-page"
@@ -53,6 +53,30 @@ describe("ProductPage", () => {
     expect(screen.getByText("In stock").nextSibling).toHaveTextContent("3")
   })
 
+  it("uses dynamic product data and the uploaded cover in social metadata", async () => {
+    renderProduct("/products/1", [
+      makeProduct({
+        id: 1,
+        name: "ThinkPad X220",
+        description: "A classic 12-inch ThinkPad.",
+        image_url: "/images/x220-cover",
+      }),
+    ])
+    expect(await screen.findByRole("heading", { level: 1, name: "ThinkPad X220" })).toBeInTheDocument()
+
+    await waitFor(() => expect(document.title).toBe("ThinkPad X220 · ThinkInRed"))
+    expect(document.head.querySelector('meta[property="og:description"]')?.getAttribute("content")).toBe(
+      "A classic 12-inch ThinkPad.",
+    )
+    expect(document.head.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe(
+      "http://api.test/images/x220-cover",
+    )
+    expect(document.head.querySelector('meta[property="og:type"]')?.getAttribute("content")).toBe("product")
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
+      "http://site.test/products/1",
+    )
+  })
+
   it("switches gallery photos, resolving uploaded ones against the API", async () => {
     const user = userEvent.setup()
     renderProduct("/products/1")
@@ -104,6 +128,53 @@ describe("ProductPage", () => {
     expect(plus).toBeDisabled()
     await user.click(screen.getByRole("button", { name: "Add to Cart" }))
     expect(screen.getByRole("button", { name: "All Stock Is in Your Cart" })).toBeDisabled()
+  })
+
+  it("saves the product to the wishlist from the detail page", async () => {
+    const user = userEvent.setup()
+    signInAsUser()
+    renderProduct("/products/1")
+    await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })
+
+    const add = screen.getByRole("button", { name: "Add ThinkPad T470 to wishlist" })
+    expect(add).toHaveTextContent("Add to Wishlist")
+    await user.click(add)
+    expect(toast.success).toHaveBeenCalledWith("Saved ThinkPad T470 to your wishlist")
+    expect(screen.getByRole("button", { name: "Remove ThinkPad T470 from wishlist" })).toHaveTextContent("Saved to Wishlist")
+    expect(JSON.parse(localStorage.getItem("ecommerce.wishlist")!)[7]).toEqual([
+      expect.objectContaining({ id: 1 }),
+    ])
+  })
+
+  it("adds the product to comparison from the detail page without requiring an account", async () => {
+    const user = userEvent.setup()
+    renderProduct("/products/1")
+    await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })
+
+    const add = screen.getByRole("button", { name: "Compare ThinkPad T470" })
+    expect(add).toHaveTextContent("Compare")
+    await user.click(add)
+    expect(screen.getByRole("button", { name: "Compare ThinkPad T470" })).toHaveTextContent("Compare")
+    expect(screen.getByRole("button", { name: "Compare ThinkPad T470" })).toHaveAttribute("aria-pressed", "true")
+    expect(toast.success).toHaveBeenCalledWith("Added ThinkPad T470 to comparison")
+    expect(JSON.parse(localStorage.getItem("ecommerce.compare")!)).toEqual([expect.objectContaining({ id: 1 })])
+  })
+
+  it("records the view and shows other recently viewed products", async () => {
+    localStorage.setItem(
+      "ecommerce.recentlyViewed",
+      JSON.stringify([makeProduct({ id: 8, name: "ThinkPad X220" })]),
+    )
+    renderProduct("/products/1")
+    expect(await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })).toBeInTheDocument()
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("ecommerce.recentlyViewed")!)
+      expect(stored.map((product: { id: number }) => product.id)).toEqual([1, 8])
+    })
+    const carousel = screen.getByRole("region", { name: "Recently viewed", exact: true })
+    expect(within(carousel).getByRole("heading", { level: 3, name: "ThinkPad X220" })).toBeInTheDocument()
+    expect(within(carousel).queryByRole("heading", { name: "ThinkPad T470" })).not.toBeInTheDocument()
   })
 
   it("can't be bought before its sale date, and says when it can", async () => {

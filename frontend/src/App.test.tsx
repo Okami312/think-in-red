@@ -1,6 +1,6 @@
-import { act, render, screen } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import App from "@/App"
-import { jsonResponse, makeProduct, mockFetch, signInAsAdmin, pageOf } from "@/test/utils"
+import { jsonResponse, makeOrder, makeProduct, mockFetch, signInAsAdmin, signInAsUser, pageOf } from "@/test/utils"
 
 jest.mock("lenis", () => jest.fn())
 jest.mock("lenis/dist/lenis.css", () => ({}), { virtual: true })
@@ -19,6 +19,14 @@ async function renderAppAt(path: string) {
   })
 }
 
+async function expectTitle(title: string) {
+  await waitFor(() => expect(document.title).toBe(title))
+}
+
+function metaContent(selector: string) {
+  return document.head.querySelector(selector)?.getAttribute("content") ?? null
+}
+
 describe("App routes", () => {
   beforeEach(() => {
     mockFetch().mockImplementation((url) => {
@@ -34,33 +42,70 @@ describe("App routes", () => {
 
   it("serves the home page inside the store layout", async () => {
     await renderAppAt("/")
-    expect(screen.getByRole("heading", { level: 1, name: "Built for work. Finished in red." })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Every machine has a past. Give it a future." })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Skip to Content" })).toBeInTheDocument()
+    await expectTitle("ThinkInRed — ThinkPad laptops, monitors & gear")
   })
 
   it("serves the shop", async () => {
     await renderAppAt("/shop")
     expect(await screen.findByRole("heading", { level: 1, name: "Everything" })).toBeInTheDocument()
+    await expectTitle("Everything · ThinkInRed")
   })
 
   it("serves seller pages", async () => {
     await renderAppAt("/sellers/7")
     expect(await screen.findByRole("heading", { level: 1, name: "Bob Seller" })).toBeInTheDocument()
+    await expectTitle("Bob Seller · ThinkInRed")
+    expect(metaContent('meta[property="og:type"]')).toBe("profile")
   })
 
   it("serves product pages", async () => {
     await renderAppAt("/products/1")
     expect(await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })).toBeInTheDocument()
+    await expectTitle("ThinkPad T470 · ThinkInRed")
+    expect(metaContent('meta[property="og:title"]')).toBe("ThinkPad T470 · ThinkInRed")
+    expect(metaContent('meta[property="og:type"]')).toBe("product")
+  })
+
+  it("serves the comparison page", async () => {
+    await renderAppAt("/compare")
+    expect(await screen.findByRole("heading", { level: 1, name: "Compare products" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Nothing to compare yet" })).toBeInTheDocument()
+    await expectTitle("Compare Products · ThinkInRed")
+    expect(metaContent('meta[name="robots"]')).toBe("noindex,nofollow")
+  })
+
+  it("serves order history for the signed-in account", async () => {
+    signInAsUser({ id: 7 })
+    localStorage.setItem("ecommerce.orders", JSON.stringify([makeOrder({ id: "TIR-ABC123", accountKey: "user:7" })]))
+    await renderAppAt("/orders")
+    expect(await screen.findByRole("heading", { level: 1, name: "Order history" })).toBeInTheDocument()
+    expect(screen.getByRole("article", { name: "Order TIR-ABC123" })).toBeInTheDocument()
+    await expectTitle("Order History · ThinkInRed")
+    expect(metaContent('meta[name="robots"]')).toBe("noindex,nofollow")
+  })
+
+  it("serves the wishlist to a signed-in user", async () => {
+    signInAsUser()
+    await renderAppAt("/wishlist")
+    expect(await screen.findByRole("heading", { level: 1, name: "Your wishlist" })).toBeInTheDocument()
+    expect(screen.getByText("Your wishlist is empty")).toBeInTheDocument()
+    await expectTitle("Your Wishlist · ThinkInRed")
+    expect(metaContent('meta[name="robots"]')).toBe("noindex,nofollow")
   })
 
   it("shows Not Found for unknown paths", async () => {
     await renderAppAt("/nope")
     expect(screen.getByRole("heading", { name: "Page Not Found" })).toBeInTheDocument()
+    await expectTitle("Page Not Found · ThinkInRed")
+    expect(metaContent('meta[name="robots"]')).toBe("noindex,nofollow")
   })
 
   it("loads the admin pages on demand: login when signed out…", async () => {
     await renderAppAt("/admin/login")
     expect(await screen.findByRole("button", { name: "Sign In" })).toBeInTheDocument()
+    await expectTitle("Admin Sign In · ThinkInRed")
   })
 
   it("…and the product list when signed in", async () => {
@@ -68,5 +113,13 @@ describe("App routes", () => {
     await renderAppAt("/admin")
     expect(await screen.findByRole("heading", { level: 1, name: "Products" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument()
+    await expectTitle("Product Admin · ThinkInRed")
+  })
+
+  it("restores public metadata after noindex routes", async () => {
+    await renderAppAt("/")
+    await expectTitle("ThinkInRed — ThinkPad laptops, monitors & gear")
+    expect(metaContent('meta[name="robots"]')).toBeNull()
+    expect(metaContent('meta[property="og:type"]')).toBe("website")
   })
 })

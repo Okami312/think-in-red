@@ -8,7 +8,7 @@ Talks to the NestJS API in `../ecommerce-main`.
 ## Run
 
 ```bash
-cp .env.example .env   # VITE_API_URL, defaults to http://localhost:3000
+cp .env.example .env   # VITE_API_URL and VITE_SITE_URL (API and canonical site origins)
 npm install
 npm run dev            # http://localhost:5173
 ```
@@ -22,10 +22,18 @@ The backend must be running, and its `CORS_ORIGIN` must include this app's URL.
 | `/`            | Home: hero, categories, spotlight, featured products      |
 | `/shop`        | Catalog — `?category=laptops&q=oled&sort=price-asc`       |
 | `/products/:id`| Product detail with spec sheet and related products       |
+| `/wishlist`    | Saved products for the signed-in account                  |
+| `/compare`     | Side-by-side specs for 2–3 selected products              |
+| `/checkout`    | Mock checkout: details → payment → review → confirmation  |
+| `/orders`      | Account-specific mock order history                       |
 | `/admin/login` | Admin sign-in (seeded: `admin@example.com` / `admin123`)  |
 | `/admin`       | Product table: create / edit / delete                     |
 
-The cart lives in the browser (localStorage); the backend has no orders API yet.
+The cart, per-account wishlists (`ecommerce.wishlist`), browser-local comparison selection (`ecommerce.compare`, up to 3 products, revalidated against current listings), recently viewed history (`ecommerce.recentlyViewed`), and mock checkout live in the browser (localStorage); the backend has no orders API yet. Placed orders are stored under `ecommerce.orders` with a role-qualified account key such as `user:7` or `admin:1`, and `/orders` shows only the signed-in account's orders.
+
+## Metadata
+
+`react-helmet-async` manages per-route titles, descriptions, canonical links, Open Graph and Twitter tags. Product and seller pages use their loaded names, descriptions and cover photos; account, checkout and admin routes are `noindex`. Set `VITE_SITE_URL` to the canonical production origin for absolute social URLs—it defaults to the current browser origin.
 
 ## Product images
 

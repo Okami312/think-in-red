@@ -1,6 +1,6 @@
 import { MinusIcon, PlusIcon, ShoppingBagIcon, ShoppingCartIcon, Trash2Icon } from "lucide-react"
-import { useEffect, useRef } from "react"
-import { Link } from "react-router"
+import { useEffect, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { ProductVisual } from "@/components/product-visual"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,8 @@ import { formatPrice } from "@/lib/format"
 export function CartSheet() {
   const cart = useCart()
   const requireAccount = useRequireAccount()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
 
   // Feedback: bump the count badge when something is added (WAAPI, interruptible).
   const badgeRef = useRef<HTMLSpanElement>(null)
@@ -56,7 +58,7 @@ export function CartSheet() {
   }
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button variant="outline" size="icon" className="relative" aria-label={`Cart, ${cart.count} items`}>
           <ShoppingCartIcon />
@@ -146,12 +148,10 @@ export function CartSheet() {
             ))}
             <Button
               size="lg"
-              onClick={() =>
-                requireAccount(
-                  () => toast.info("Checkout isn’t connected yet — this portfolio demo has no orders API."),
-                  "Sign in or create an account to check out.",
-                )
-              }
+              onClick={() => {
+                setOpen(false)
+                requireAccount(() => navigate("/checkout"), "Sign in or create an account to check out.")
+              }}
             >
               Checkout
             </Button>

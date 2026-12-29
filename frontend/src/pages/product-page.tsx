@@ -4,9 +4,13 @@ import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 import { toast } from "sonner"
 import { AvailabilityBadge } from "@/components/availability-badge"
+import { CompareButton } from "@/components/compare-button"
 import { ErrorState } from "@/components/error-state"
 import { ProductGrid } from "@/components/product-grid"
 import { ProductVisual } from "@/components/product-visual"
+import { RecentlyViewedCarousel } from "@/components/recently-viewed-carousel"
+import { Seo } from "@/components/seo"
+import { WishlistButton } from "@/components/wishlist-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -18,7 +22,8 @@ import { categoryLabel, categoryStyle } from "@/lib/categories"
 import { formatDate, formatDay, formatPrice, getAvailability } from "@/lib/format"
 import { cardSpecs, conditionLabel, specSheet } from "@/lib/listing"
 import { useProduct, useProductSearch } from "@/lib/products"
-import { productPhotos } from "@/lib/images"
+import { useRecentlyViewed } from "@/lib/recently-viewed"
+import { productPhotos, resolveImageUrl } from "@/lib/images"
 import { canGuestView, GUEST_VIEW_LIMIT, recordGuestView, remainingAfterViewing } from "@/lib/guest-views"
 import type { Product } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -34,6 +39,14 @@ export function ProductPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
+      <Seo
+        title={product?.name ?? "Product"}
+        description={product?.description}
+        image={product ? resolveImageUrl(productPhotos(product)[0]) : null}
+        imageAlt={product?.name}
+        type="product"
+        noIndex={Boolean(error)}
+      />
       {error ? (
         <ErrorState error={error} onRetry={() => refetch()} />
       ) : isPending ? (
@@ -125,10 +138,13 @@ function GuestLimitReached() {
 
 function ProductDetails({ product }: { product: Product }) {
   const cart = useCart()
+  const { record } = useRecentlyViewed()
   const requireAccount = useRequireAccount()
   // One extra, in case this product is among them.
   const { data: similar } = useProductSearch({ category: product.category, limit: 5 })
   const [qty, setQty] = useState(1)
+
+  useEffect(() => record(product), [record, product])
 
   const canBuy = getAvailability(product).status === "available"
   const inCart = cart.items.find((i) => i.product.id === product.id)?.quantity ?? 0
@@ -211,6 +227,10 @@ function ProductDetails({ product }: { product: Product }) {
               {canBuy && maxQty === 0 ? "All Stock Is in Your Cart" : "Add to Cart"}
             </Button>
           </div>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <WishlistButton product={product} showLabel className="flex-1" />
+            <CompareButton product={product} showLabel className="flex-1" />
+          </div>
           {getAvailability(product).status === "upcoming" && product.sold_from && (
             <p className="mt-3 text-sm text-muted-foreground">Available to order from {formatDay(product.sold_from)}.</p>
           )}
@@ -249,6 +269,8 @@ function ProductDetails({ product }: { product: Product }) {
           <ProductGrid products={related} />
         </section>
       )}
+
+      <RecentlyViewedCarousel excludeId={product.id} className="mt-16" />
     </>
   )
 }

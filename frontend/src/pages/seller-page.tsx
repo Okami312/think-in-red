@@ -2,10 +2,12 @@ import { CalendarIcon, PackageIcon } from "lucide-react"
 import { useParams, useSearchParams } from "react-router"
 import { ErrorState } from "@/components/error-state"
 import { Pagination } from "@/components/pagination"
+import { Seo } from "@/components/seo"
 import { ProductGrid, ProductGridSkeleton } from "@/components/product-grid"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiError } from "@/lib/api"
 import { formatDate } from "@/lib/format"
+import { productPhotos, resolveImageUrl } from "@/lib/images"
 import { useProductSearch, useSeller } from "@/lib/products"
 import { NotFoundPage } from "@/pages/not-found-page"
 
@@ -27,9 +29,23 @@ export function SellerPage() {
 
   const pages = listings.data ? Math.max(1, Math.ceil(listings.data.total / listings.data.limit)) : 1
   const hrefFor = (p: number) => (p > 1 ? `/sellers/${id}?page=${p}` : `/sellers/${id}`)
+  const firstListing = listings.data?.items[0]
+  const socialImage = firstListing ? resolveImageUrl(productPhotos(firstListing)[0]) : null
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      <Seo
+        title={seller.data?.name ?? "Seller"}
+        description={
+          seller.data
+            ? `${seller.data.name} offers pre-owned ThinkPad gear on ThinkInRed — ${seller.data.listings} listing${seller.data.listings === 1 ? "" : "s"}.`
+            : "Pre-owned ThinkPad gear from an independent ThinkInRed seller."
+        }
+        image={socialImage}
+        imageAlt={seller.data?.name}
+        type="profile"
+        noIndex={Boolean(seller.error)}
+      />
       {seller.error ? (
         <ErrorState error={seller.error} onRetry={() => seller.refetch()} />
       ) : seller.isPending ? (

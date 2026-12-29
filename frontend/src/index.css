@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/space-grotesk/wght.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
 
@@ -22,6 +23,7 @@
     --color-info: var(--info);
     --font-heading: var(--font-sans);
     --font-sans: 'Inter Variable', 'Inter', -apple-system, 'Segoe UI', system-ui, sans-serif;
+    --font-space-grotesk: 'Space Grotesk Variable', 'Space Grotesk', -apple-system, 'Segoe UI', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     /* Page width: 1120px (max-w-6xl is the container class used across the app) */
     --container-6xl: 70rem;
@@ -176,6 +178,10 @@
   html {
     @apply font-sans;
     }
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
 }
 @layer base {
   html {
@@ -243,12 +249,51 @@
   animation: scroll-cue 2.2s var(--ease-in-out) infinite;
 }
 
+/* Route progress: delay the fade-in so instant navigations never flash a bar. */
+@keyframes route-loading-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.route-loading {
+  animation: route-loading-appear 160ms var(--ease-out) 120ms both;
+}
+@keyframes route-loading-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(350%); }
+}
+.route-loading-bar {
+  width: 40%;
+  animation: route-loading-slide 1.1s var(--ease-in-out) infinite;
+}
+
+/* Footer TrackPoint dot: three quick pulses on hover/focus. The wordmark and
+   black square stay static. */
+.footer-logo-text { fill: var(--primary); }
+.footer-logo-mark { fill: #171717; }
+.footer-logo-dot {
+  fill: var(--primary);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes footer-logo-dot-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.35); }
+}
+.footer-logo:is(:hover, :focus-visible) .footer-logo-dot {
+  animation: footer-logo-dot-pulse 650ms ease-in-out 3;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Fewer and gentler: keep fades, drop movement. */
   .animate-enter { animation-name: enter-fade; }
   .animate-pop { animation-name: enter-fade; }
   /* decorative loops stop entirely */
   .marquee, .scroll-cue { animation: none; }
+  .footer-logo:is(:hover, :focus-visible) .footer-logo-dot { animation: none; transform: none; }
+  /* Route progress stays visible without a delay or movement. */
+  .route-loading { animation: none; }
+  .route-loading-bar { animation: none; width: 100%; }
 }
 
 /* Body copy at 1.6; headings bold and tight, as printed type. */

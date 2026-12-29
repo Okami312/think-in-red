@@ -17,6 +17,8 @@ describe("SellPage", () => {
     renderSell()
     expect(await screen.findByRole("dialog", { name: "Sign In" })).toHaveTextContent("Sign in or create a free account to sell your gear.")
     expect(screen.getByRole("heading", { name: "Sell your gear", hidden: true })).toBeInTheDocument()
+    await waitFor(() => expect(document.title).toBe("Sell Your Gear · ThinkInRed"))
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,nofollow")
   })
 
   it("points admins to the admin panel", () => {

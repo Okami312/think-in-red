@@ -2,28 +2,41 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router"
+import { HelmetProvider } from "react-helmet-async"
 import { ThemeProvider } from "@/components/theme-provider"
 import { AuthProvider } from "@/lib/auth"
 import { AuthDialogProvider } from "@/lib/auth-dialog"
 import { CartProvider } from "@/lib/cart"
+import { CompareProvider } from "@/lib/compare"
+import { WishlistProvider } from "@/lib/wishlist"
+import { RecentlyViewedProvider } from "@/lib/recently-viewed"
+import type { Order } from "@/lib/orders"
 import type { Product } from "@/lib/types"
 
-/** Render routes inside the same providers the app uses (theme, React Query, auth, cart, router). */
+/** Render routes inside the app's providers (theme, query, auth, cart, comparison, wishlist, history, router). */
 export function renderRoutes(routes: RouteObject[], { initialPath = "/" } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(routes, { initialEntries: [initialPath] })
   const utils = render(
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <AuthDialogProvider>
-            <CartProvider>
-              <RouterProvider router={router} />
-            </CartProvider>
-          </AuthDialogProvider>
-        </AuthProvider>
-      </QueryClientProvider>
-    </ThemeProvider>,
+    <HelmetProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <AuthDialogProvider>
+              <CartProvider>
+                <CompareProvider>
+                  <WishlistProvider>
+                    <RecentlyViewedProvider>
+                      <RouterProvider router={router} />
+                    </RecentlyViewedProvider>
+                  </WishlistProvider>
+                </CompareProvider>
+              </CartProvider>
+            </AuthDialogProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </HelmetProvider>,
   )
   return { ...utils, router }
 }
@@ -59,6 +72,21 @@ export function makeProduct(overrides: Partial<Product> = {}): Product {
     screen_inches: null,
     battery_health: null,
     keyboard_layout: null,
+    ...overrides,
+  }
+}
+
+export function makeOrder(overrides: Partial<Order> = {}): Order {
+  return {
+    id: "TIR-ABC123",
+    accountKey: "user:7",
+    createdAt: "2026-01-15T10:00:00.000Z",
+    name: "Bob Seller",
+    email: "bob@example.com",
+    address: { line1: "Torstraße 1", city: "Berlin", postalCode: "10119", country: "Germany" },
+    items: [{ productId: 1, name: "ThinkPad T470", price: 199, currency: "EUR", quantity: 1 }],
+    totals: [{ currency: "EUR", subtotal: 199, shipping: 0, total: 199 }],
+    cardLast4: "4242",
     ...overrides,
   }
 }

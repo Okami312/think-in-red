@@ -102,13 +102,14 @@ describe("CartSheet", () => {
     expect(toastMock.info).not.toHaveBeenCalled()
   })
 
-  it("explains that checkout isn't connected", async () => {
+  it("navigates to the mock checkout when signed in", async () => {
     const user = userEvent.setup()
     signInAsUser()
-    renderCart([{ product: t470, quantity: 1 }])
+    const { router } = renderCart([{ product: t470, quantity: 1 }])
     await user.click(screen.getByRole("button", { name: /Cart/ }))
     await user.click(screen.getByRole("button", { name: "Checkout" }))
-    expect(toastMock.info).toHaveBeenCalledWith(expect.stringContaining("Checkout isn’t connected"))
+    expect(router.state.location.pathname).toBe("/checkout")
+    expect(toastMock.info).not.toHaveBeenCalled()
   })
 
   it("keeps the cart open when a toast (e.g. Undo) is clicked", async () => {

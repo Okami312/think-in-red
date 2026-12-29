@@ -7,6 +7,7 @@ import { DeleteProductDialog } from "@/components/delete-product-dialog"
 import { ErrorState } from "@/components/error-state"
 import { ProductFormDialog } from "@/components/product-form-dialog"
 import { ProductVisual } from "@/components/product-visual"
+import { Seo } from "@/components/seo"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -82,6 +83,7 @@ export function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
+      <Seo title="Product Admin" description="Manage ThinkInRed products, inventory and seller listings." noIndex />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Products</h1>

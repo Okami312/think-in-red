@@ -1,4 +1,4 @@
-import { LayoutDashboardIcon, LogInIcon, LogOutIcon, StoreIcon, TagIcon } from "lucide-react"
+import { HeartIcon, LayoutDashboardIcon, LogInIcon, LogOutIcon, PackageIcon, StoreIcon, TagIcon } from "lucide-react"
 import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/lib/auth"
 import { useAuthDialog } from "@/lib/auth-dialog"
+import { useWishlist } from "@/lib/wishlist"
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/)
@@ -21,6 +22,7 @@ function initials(name: string) {
 export function AccountMenu() {
   const auth = useAuth()
   const { open } = useAuthDialog()
+  const wishlist = useWishlist()
 
   if (!auth.account) {
     return (
@@ -45,6 +47,23 @@ export function AccountMenu() {
           <span className="truncate text-xs font-normal text-muted-foreground">{account.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/orders">
+            <PackageIcon />
+            Order History
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/wishlist">
+            <HeartIcon />
+            Wishlist
+            {wishlist.count > 0 && (
+              <span className="ml-auto rounded-full bg-primary px-1.5 font-mono text-[0.7rem] text-primary-foreground tabular-nums">
+                {wishlist.count > 99 ? "99+" : wishlist.count}
+              </span>
+            )}
+          </Link>
+        </DropdownMenuItem>
         {auth.isAdmin ? (
           <DropdownMenuItem asChild>
             <Link to="/admin">

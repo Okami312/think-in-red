@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { StoreLayout } from "@/components/store-layout"
-import { renderRoutes } from "@/test/utils"
+import { makeProduct, renderRoutes } from "@/test/utils"
 
 jest.mock("lenis", () => jest.fn())
 
@@ -43,8 +43,8 @@ describe("StoreLayout", () => {
     expect(screen.getByRole("link", { name: "Skip to Content" })).toHaveAttribute("href", "#main")
     expect(screen.getByRole("main")).toHaveTextContent("Page content")
     const footer = screen.getByRole("contentinfo")
-    expect(within(footer).getByRole("link", { name: "Admin Panel" })).toHaveAttribute("href", "/admin")
-    expect(within(footer).getByRole("link", { name: "Mice" })).toHaveAttribute("href", "/shop?category=mice")
+    expect(within(footer).getByRole("link", { name: "Sell an Item" })).toHaveAttribute("href", "/sell")
+    expect(within(footer).getByRole("link", { name: "Laptops" })).toHaveAttribute("href", "/shop?category=laptops")
   })
 
   it("marks the current category in the navigation", () => {
@@ -52,6 +52,14 @@ describe("StoreLayout", () => {
     const header = screen.getByRole("banner")
     expect(within(header).getByRole("link", { name: "Monitors" })).toHaveAttribute("aria-current", "page")
     expect(within(header).getByRole("link", { name: "Laptops" })).not.toHaveAttribute("aria-current")
+  })
+
+  it("navigates categories from the desktop header", async () => {
+    const user = userEvent.setup()
+    const { router } = renderStore()
+    await user.click(within(screen.getByRole("banner")).getByRole("link", { name: "Mice" }))
+    expect(router.state.location.pathname).toBe("/shop")
+    expect(router.state.location.search).toBe("?category=mice")
   })
 
   it("doesn't mark a category outside the shop", () => {
@@ -72,6 +80,23 @@ describe("StoreLayout", () => {
     await user.click(within(screen.getByRole("dialog")).getByRole("link", { name: "Shop All" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(router.state.location.pathname).toBe("/shop")
+  })
+
+  it("links to the comparison page with the selected count on desktop and mobile", async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      "ecommerce.compare",
+      JSON.stringify([makeProduct({ id: 1 }), makeProduct({ id: 2 })]),
+    )
+    const { router } = renderStore()
+    expect(
+      within(screen.getByRole("banner")).getByRole("link", { name: "Compare products (2 selected)" }),
+    ).toHaveAttribute("href", "/compare")
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }))
+    await user.click(within(screen.getByRole("dialog")).getByRole("link", { name: "Compare (2)" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(router.state.location.pathname).toBe("/compare")
   })
 
   it("gives the header a background once scrolled", () => {
@@ -119,7 +144,9 @@ describe("StoreLayout", () => {
     renderStore()
     expect(screen.queryByRole("button", { name: "Back to top" })).not.toBeInTheDocument()
     scrollTo(700)
-    await user.click(await screen.findByRole("button", { name: "Back to top" }))
+    const backToTop = await screen.findByRole("button", { name: "Back to top" })
+    expect(backToTop).toHaveClass("bg-primary")
+    await user.click(backToTop)
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
     expect(screen.getByRole("main")).toHaveFocus()
     scrollTo(0)

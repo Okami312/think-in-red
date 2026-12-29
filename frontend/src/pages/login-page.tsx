@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form"
 import { Navigate, useLocation, useNavigate } from "react-router"
 import { z } from "zod"
 import { Logo } from "@/components/logo"
+import { Seo } from "@/components/seo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -42,6 +43,7 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted/40 px-4">
+      <Seo title="Admin Sign In" description="Sign in to manage ThinkInRed products and listings." noIndex />
       <Logo />
       <Card className="w-full max-w-sm">
         <CardHeader>

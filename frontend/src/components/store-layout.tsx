@@ -1,15 +1,17 @@
-import { ArrowUpIcon, MenuIcon } from "lucide-react"
+import { ArrowUpIcon, GitCompareArrowsIcon, MenuIcon } from "lucide-react"
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react"
 import { useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from "react-router"
 import { AccountMenu } from "@/components/account-menu"
 import { CartSheet } from "@/components/cart-sheet"
 import { SmoothScroll } from "@/components/smooth-scroll"
+import { StoreFooter } from "@/components/store-footer"
 import { Logo } from "@/components/logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { CATEGORIES, categoryStyle } from "@/lib/categories"
+import { useCompare } from "@/lib/compare"
 import { cn } from "@/lib/utils"
 
 function useActiveCategory() {
@@ -51,6 +53,7 @@ function CategoryNav({ className, onNavigate }: { className?: string; onNavigate
 export function StoreLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const { count: compareCount } = useCompare()
 
   // Header state from scroll position/direction.
   const { scrollY } = useScroll()
@@ -116,6 +119,9 @@ export function StoreLayout() {
                 <NavLink to="/sell" onClick={() => setMenuOpen(false)} className="mt-2 rounded-md border-t px-2.5 py-1.5 pt-3 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
                   Sell an Item
                 </NavLink>
+                <NavLink to="/compare" onClick={() => setMenuOpen(false)} className="rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                  Compare{compareCount > 0 ? ` (${compareCount})` : ""}
+                </NavLink>
               </div>
             </SheetContent>
           </Sheet>
@@ -129,6 +135,23 @@ export function StoreLayout() {
             </Button>
             <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
               <Link to="/sell">Sell</Link>
+            </Button>
+            <Button variant="ghost" size="icon" className="relative hidden sm:inline-flex" asChild>
+              <Link
+                to="/compare"
+                aria-label={`Compare products${compareCount > 0 ? ` (${compareCount} selected)` : ""}`}
+                title="Compare products"
+              >
+                <GitCompareArrowsIcon />
+                {compareCount > 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[0.625rem] font-semibold text-primary-foreground"
+                  >
+                    {compareCount}
+                  </span>
+                )}
+              </Link>
             </Button>
             <ThemeToggle />
             <CartSheet />
@@ -154,11 +177,11 @@ export function StoreLayout() {
             transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
           >
             <Button
-              variant="outline"
+              variant="default"
               size="icon-lg"
               aria-label="Back to top"
               onClick={backToTop}
-              className="size-11 bg-card shadow-(--shadow-card) hover:-translate-y-0.5 hover:shadow-(--shadow-card-hover) motion-reduce:hover:translate-y-0"
+              className="size-11 shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30"
             >
               <ArrowUpIcon />
             </Button>
@@ -166,49 +189,7 @@ export function StoreLayout() {
         )}
       </AnimatePresence>
 
-      <footer className="border-t bg-muted/30">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-[1.4fr_1fr_1fr]">
-          <div className="space-y-3">
-            <Logo />
-            <p className="max-w-sm text-sm text-muted-foreground">
-              ThinkInRed is a portfolio project: a shop for pre-owned ThinkPad and ThinkCentre gear from 2010–2020.
-              It is not affiliated with or endorsed by Lenovo. Prices are estimates of typical used
-              prices on eBay.de; specs are illustrative.
-            </p>
-          </div>
-          <div>
-            <h2 className="mb-3 text-sm font-medium">Shop</h2>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              {CATEGORIES.map((c) => (
-                <li key={c.slug}>
-                  <Link to={`/shop?category=${c.slug}`} className="hover:text-foreground">
-                    {c.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h2 className="mb-3 text-sm font-medium">Project</h2>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              <li>
-                <Link to="/sell" className="hover:text-foreground">
-                  Sell Your Gear
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin" className="hover:text-foreground">
-                  Admin Panel
-                </Link>
-              </li>
-              <li>Built with React, shadcn/ui &amp; NestJS</li>
-            </ul>
-          </div>
-        </div>
-        <p className="border-t py-4 text-center text-xs text-muted-foreground">
-          <span translate="no">ThinkPad</span>, <span translate="no">ThinkCentre</span> &amp; <span translate="no">ThinkVision</span> are trademarks of Lenovo.
-        </p>
-      </footer>
+      <StoreFooter />
     </div>
   )
 }

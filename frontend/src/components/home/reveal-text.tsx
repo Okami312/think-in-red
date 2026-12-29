@@ -20,7 +20,7 @@ export function SectionHeading({
   return (
     <div className={cn("mb-10 flex flex-wrap items-end justify-between gap-6", className)}>
       <div className="min-w-0">
-        <p className="font-mono text-xs tracking-[0.25em] text-primary uppercase">
+        <p className="font-space-grotesk text-xs tracking-[0.25em] text-primary uppercase">
           {index} — {eyebrow}
         </p>
         <SplitText
