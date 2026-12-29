@@ -172,7 +172,7 @@ describe("ProductPage", () => {
       const stored = JSON.parse(localStorage.getItem("ecommerce.recentlyViewed")!)
       expect(stored.map((product: { id: number }) => product.id)).toEqual([1, 8])
     })
-    const carousel = screen.getByRole("region", { name: "Recently viewed", exact: true })
+    const carousel = screen.getByRole("region", { name: "Recently viewed" })
     expect(within(carousel).getByRole("heading", { level: 3, name: "ThinkPad X220" })).toBeInTheDocument()
     expect(within(carousel).queryByRole("heading", { name: "ThinkPad T470" })).not.toBeInTheDocument()
   })

@@ -17,7 +17,7 @@ describe("RecentlyViewedCarousel", () => {
   it("renders stored products in order and can exclude the current product", () => {
     seed()
     const first = renderWithProviders(<RecentlyViewedCarousel />)
-    const section = screen.getByRole("region", { name: "Recently viewed", exact: true })
+    const section = screen.getByRole("region", { name: "Recently viewed" })
     expect(within(section).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
       "ThinkPad T470",
       "ThinkPad X220",
@@ -32,7 +32,7 @@ describe("RecentlyViewedCarousel", () => {
 
   it("renders nothing when there is no history", () => {
     renderWithProviders(<RecentlyViewedCarousel />)
-    expect(screen.queryByRole("region", { name: "Recently viewed", exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Recently viewed" })).not.toBeInTheDocument()
   })
 
   it("scrolls with next/previous buttons and updates their disabled states", async () => {

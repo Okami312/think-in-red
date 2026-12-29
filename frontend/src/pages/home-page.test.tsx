@@ -179,7 +179,7 @@ describe("HomePage", () => {
       JSON.stringify([makeProduct({ id: 8, name: "ThinkPad T480" })]),
     )
     renderHome()
-    const carousel = await screen.findByRole("region", { name: "Recently viewed", exact: true })
+    const carousel = await screen.findByRole("region", { name: "Recently viewed" })
     expect(within(carousel).getByRole("heading", { level: 3, name: "ThinkPad T480" })).toBeInTheDocument()
   })
 
