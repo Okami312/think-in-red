@@ -18,3 +18,4 @@ ecommerce-main.zip
 .idea/
 .vscode/*
 !.vscode/extensions.json
+.claude/
