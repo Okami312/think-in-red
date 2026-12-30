@@ -1,18 +1,16 @@
 import { LockIcon, PackageOpenIcon } from "lucide-react"
 import { useMemo, useSyncExternalStore } from "react"
 import { Link } from "react-router"
+import { OrderReceipt } from "@/components/order-receipt"
 import { Seo } from "@/components/seo"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth"
 import { useAuthDialog } from "@/lib/auth-dialog"
-import { formatDate, formatPrice } from "@/lib/format"
 import {
   accountKeyFor,
   getOrdersSnapshot,
   ordersForAccount,
   subscribeToOrders,
-  type Order,
 } from "@/lib/orders"
 
 const SIGN_IN_REASON = "Sign in or create an account to view your order history."
@@ -20,7 +18,8 @@ const SIGN_IN_REASON = "Sign in or create an account to view your order history.
 export function OrdersPage() {
   const { account } = useAuth()
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
+    // Exactly two receipts wide (24rem each, 2rem apart, plus the side padding)
+    <div className="mx-auto max-w-[52rem] px-4 py-8 sm:py-12">
       <Seo
         title="Order History"
         description="Mock ThinkInRed orders placed by your account in this browser."
@@ -60,12 +59,11 @@ function OrdersContents({ accountKey }: { accountKey: string }) {
       ) : (
         <>
           <p className="mb-6 rounded-xl border bg-muted/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-            Demo only — these orders are stored in this browser and shown only to the account that placed them. No real
-            payment was processed.
+            Demo only — these orders are stored in this browser and shown only to the account that placed them.
           </p>
-          <div className="space-y-6">
+          <div className="grid grid-cols-1 items-start justify-center gap-8 sm:grid-cols-[repeat(auto-fit,24rem)]">
             {orders.map((order) => (
-              <OrderCard key={order.id} order={order} />
+              <OrderReceipt key={order.id} order={order} />
             ))}
           </div>
         </>
@@ -112,90 +110,5 @@ function EmptyOrders() {
         <Link to="/shop">Browse the shop</Link>
       </Button>
     </div>
-  )
-}
-
-function OrderCard({ order }: { order: Order }) {
-  const itemCount = order.items.reduce((count, item) => count + item.quantity, 0)
-  return (
-    <article aria-label={`Order ${order.id}`} className="overflow-hidden rounded-xl border bg-card shadow-(--shadow-card)">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 p-4">
-        <div>
-          <h2 className="font-mono text-sm font-semibold">{order.id}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Placed {formatDate(order.createdAt)}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-muted-foreground">
-            {itemCount} {itemCount === 1 ? "item" : "items"}
-          </span>
-          <Badge variant="outline">Mock order</Badge>
-        </div>
-      </header>
-
-      <ul className="divide-y px-4">
-        {order.items.map((item) => (
-          <li key={item.productId} className="flex items-start justify-between gap-4 py-4 text-sm">
-            <div className="min-w-0">
-              <Link
-                to={`/products/${item.productId}`}
-                className="font-medium underline-offset-4 hover:underline"
-              >
-                {item.name}
-              </Link>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Qty {item.quantity} × {formatPrice(item.price, item.currency)}
-              </p>
-            </div>
-            <span className="shrink-0 font-mono text-xs font-medium tabular-nums">
-              {formatPrice(item.price * item.quantity, item.currency)}
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="grid gap-5 border-t p-4 text-sm sm:grid-cols-2">
-        <section>
-          <h3 className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">Shipping address</h3>
-          <p className="mt-2 leading-relaxed text-muted-foreground">
-            {order.name}
-            <br />
-            {order.address.line1}
-            <br />
-            {order.address.postalCode} {order.address.city}, {order.address.country}
-          </p>
-        </section>
-        <section>
-          <h3 className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">Payment</h3>
-          <p className="mt-2 font-mono text-xs text-muted-foreground">Mock card •••• {order.cardLast4}</p>
-          <p className="mt-1 text-xs text-muted-foreground">No real payment was processed.</p>
-        </section>
-      </div>
-
-      <div className="space-y-4 border-t bg-muted/20 p-4">
-        {order.totals.map((total) => (
-          <div key={total.currency} className="ml-auto max-w-xs">
-            {order.totals.length > 1 && (
-              <p className="mb-1 font-mono text-xs text-muted-foreground">{total.currency}</p>
-            )}
-            <dl className="space-y-1.5 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Subtotal</dt>
-                <dd className="tabular-nums">{formatPrice(total.subtotal, total.currency)}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Shipping</dt>
-                <dd className="tabular-nums">
-                  {total.shipping === 0 ? "Free" : formatPrice(total.shipping, total.currency)}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 border-t pt-2 font-medium">
-                <dt>Total</dt>
-                <dd className="font-mono tabular-nums">{formatPrice(total.total, total.currency)}</dd>
-              </div>
-            </dl>
-          </div>
-        ))}
-      </div>
-    </article>
   )
 }

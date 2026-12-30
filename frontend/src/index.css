@@ -230,6 +230,30 @@
 }
 
 
+/* The cart pill unfolding into the checkout, and folding back (cart-pill.tsx). The folded end is
+   the pill's own place and shape: 3.5rem tall, 1rem from the screen edges, and 0.75rem below the
+   top of the panel. --fold-to moves the panel out of sight when there is no pill to fold into. */
+@keyframes checkout-unfold {
+  from {
+    transform: translateY(calc(100% - 5.25rem));
+    clip-path: inset(0.75rem 1rem calc(100% - 4.25rem) round 1.75rem);
+  }
+  to { clip-path: inset(0 round 1.5rem 1.5rem 0 0); }
+}
+@keyframes checkout-fold {
+  from { clip-path: inset(0 round 1.5rem 1.5rem 0 0); }
+  to {
+    transform: translateY(var(--fold-to, calc(100% - 5.25rem)));
+    clip-path: inset(0.75rem 1rem calc(100% - 4.25rem) round 1.75rem);
+  }
+}
+.checkout-panel[data-state="open"] {
+  animation: checkout-unfold 500ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.checkout-panel[data-state="closed"] {
+  animation: checkout-fold 400ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
 /* Endless model-name strip (content is duplicated, so -50% loops seamlessly). */
 @keyframes marquee {
   to { transform: translateX(-50%); }
@@ -288,6 +312,8 @@
   /* Fewer and gentler: keep fades, drop movement. */
   .animate-enter { animation-name: enter-fade; }
   .animate-pop { animation-name: enter-fade; }
+  /* instant, but not off: cart-pill.tsx waits for the end of the fold */
+  .checkout-panel[data-state] { animation-duration: 1ms; }
   /* decorative loops stop entirely */
   .marquee, .scroll-cue { animation: none; }
   .footer-logo:is(:hover, :focus-visible) .footer-logo-dot { animation: none; transform: none; }

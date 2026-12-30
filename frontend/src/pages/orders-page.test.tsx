@@ -52,7 +52,7 @@ describe("OrdersPage", () => {
     expect(screen.queryByRole("article", { name: "Order TIR-LEGACY" })).not.toBeInTheDocument()
 
     const card = screen.getByRole("article", { name: "Order TIR-NEW001" })
-    expect(within(card).getByText("3 items")).toBeInTheDocument()
+    expect(within(card).getByText("Items").nextSibling).toHaveTextContent("3")
     expect(within(card).getByRole("link", { name: "ThinkPad T480" })).toHaveAttribute("href", "/products/1")
     expect(within(card).getByText("Qty 2 × €279.00")).toBeInTheDocument()
     expect(within(card).getByText("€558.00")).toBeInTheDocument()
@@ -60,6 +60,31 @@ describe("OrdersPage", () => {
     expect(within(card).getByText(/Torstraße 1/)).toBeInTheDocument()
     expect(within(card).getByText(/Mock card •••• 4242/)).toBeInTheDocument()
     expect(within(card).getByText("Mock order")).toBeInTheDocument()
+  })
+
+  it("shows a subtotal only when shipping costs something", () => {
+    signInAsUser({ id: 7 })
+    const free = makeOrder({
+      id: "TIR-FREE01",
+      accountKey: "user:7",
+      totals: [{ currency: "EUR", subtotal: 199, shipping: 0, total: 199 }],
+    })
+    const paid = makeOrder({
+      id: "TIR-PAID01",
+      accountKey: "user:7",
+      totals: [{ currency: "EUR", subtotal: 42, shipping: 4.95, total: 46.95 }],
+    })
+    localStorage.setItem("ecommerce.orders", JSON.stringify([free, paid]))
+    renderWithProviders(<OrdersPage />, "/orders")
+
+    const freeCard = within(screen.getByRole("article", { name: "Order TIR-FREE01" }))
+    expect(freeCard.queryByText("Subtotal")).not.toBeInTheDocument()
+    expect(freeCard.getByText("Shipping").nextSibling).toHaveTextContent("Free")
+
+    const paidCard = within(screen.getByRole("article", { name: "Order TIR-PAID01" }))
+    expect(paidCard.getByText("Subtotal").nextSibling).toHaveTextContent("€42.00")
+    expect(paidCard.getByText("Shipping").nextSibling).toHaveTextContent("€4.95")
+    expect(paidCard.getByText("Total").nextSibling).toHaveTextContent("€46.95")
   })
 
   it("never shows an admin and a user with the same numeric id each other's orders or personal details", () => {

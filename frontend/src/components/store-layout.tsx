@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/
 import { useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from "react-router"
 import { AccountMenu } from "@/components/account-menu"
+import { CartPill } from "@/components/cart-pill"
 import { CartSheet } from "@/components/cart-sheet"
 import { SmoothScroll } from "@/components/smooth-scroll"
 import { StoreFooter } from "@/components/store-footer"
@@ -10,8 +11,10 @@ import { Logo } from "@/components/logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { useCart } from "@/lib/cart"
 import { CATEGORIES, categoryStyle } from "@/lib/categories"
 import { useCompare } from "@/lib/compare"
+import { useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 function useActiveCategory() {
@@ -33,6 +36,8 @@ function CategoryNav({ className, onNavigate }: { className?: string; onNavigate
           style={categoryStyle(c.slug)}
           className={cn(
             "group/nav flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+            // at full spacing the header row needs ~1090px, so tighten it between lg and xl
+            "lg:max-xl:gap-1 lg:max-xl:px-1",
             active === c.slug && "text-foreground",
           )}
         >
@@ -54,6 +59,9 @@ export function StoreLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
   const { count: compareCount } = useCompare()
+  const { count: cartCount } = useCart()
+  const phone = useMediaQuery("(max-width: 639px)")
+  const showPill = phone && cartCount > 0 && pathname !== "/checkout"
 
   // Header state from scroll position/direction.
   const { scrollY } = useScroll()
@@ -170,7 +178,10 @@ export function StoreLayout() {
       <AnimatePresence>
         {showTop && (
           <motion.div
-            className="fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6"
+            className={cn(
+              "fixed right-4 bottom-4 z-40 transition-[bottom] duration-300 sm:right-6 sm:bottom-6",
+              showPill && "bottom-22", // above the cart pill
+            )}
             initial={{ opacity: 0, y: 12, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.9 }}
@@ -189,7 +200,8 @@ export function StoreLayout() {
         )}
       </AnimatePresence>
 
-      <StoreFooter />
+      <StoreFooter className={showPill ? "pb-18" : undefined} />
+      <CartPill visible={showPill} />
     </div>
   )
 }

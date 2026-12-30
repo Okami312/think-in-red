@@ -119,9 +119,18 @@ describe("CheckoutPage", () => {
     // Review shows the masked card and the address.
     expect(screen.getByText(/Torstraße 1/)).toBeInTheDocument()
 
+    // The printer takes over: processing, then printing the receipt, then confirmed.
     await user.click(screen.getByRole("button", { name: "Place order" }))
+    expect(screen.getByRole("status")).toHaveTextContent("Processing your order")
+    expect(screen.getByText("€279.00")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Back to the shop" })).not.toBeInTheDocument()
+
     expect(await screen.findByText(/TIR-[A-Z0-9]{6}/, {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent("Printing your receipt")
     expect(screen.getByRole("heading", { name: /Thank you, Bob/ })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Back to the shop" })).toHaveAttribute("href", "/shop")
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Order confirmed"))
     await waitFor(() => expect(document.title).toBe("Order Confirmed · ThinkInRed"))
 
     // Cart cleared, order stored with free shipping over €99.
@@ -164,7 +173,7 @@ describe("CheckoutPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Sign out" }))
     expect(screen.getByRole("heading", { name: "Sign in to checkout" })).toBeInTheDocument()
-    expect(screen.queryByText(/Order confirmed/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
     expect(screen.queryByText(/Thank you, Bob/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Torstraße 1/)).not.toBeInTheDocument()
   })
@@ -218,7 +227,7 @@ describe("CheckoutPage", () => {
     await new Promise((resolve) => setTimeout(resolve, 1500))
     expect(loadOrders()).toEqual([])
     expect(JSON.parse(localStorage.getItem("ecommerce.cart") ?? "[]")).toHaveLength(1)
-    expect(screen.queryByText(/Order confirmed/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
   })
 
   it("aborts placement without writing or clearing the cart when the page unmounts mid-wait", async () => {
@@ -254,7 +263,7 @@ describe("CheckoutPage", () => {
       expect(await screen.findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent(/cart is unchanged/)
 
       // No confirmation, nothing stored, cart untouched, retry available.
-      expect(screen.queryByText(/Order confirmed/i)).not.toBeInTheDocument()
+      expect(screen.queryByRole("status")).not.toBeInTheDocument()
       expect(loadOrders()).toEqual([])
       expect(JSON.parse(localStorage.getItem("ecommerce.cart") ?? "[]")).toHaveLength(1)
       expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled()

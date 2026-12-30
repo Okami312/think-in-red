@@ -34,12 +34,14 @@ export function ProductGridSkeleton({ count = 8, className = COLUMNS }: { count?
   return (
     <div className={cn("grid gap-4", className)}>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="overflow-hidden rounded-xl border">
-          <Skeleton className="aspect-4/3 rounded-none" />
-          <div className="space-y-2 p-4">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="h-3 w-1/2" />
+        <div key={i} className="rounded-xl border p-1.5">
+          <Skeleton className="aspect-4/3 rounded-lg sm:aspect-square" />
+          <div className="space-y-2 px-2.5 pt-3 pb-2.5">
+            <Skeleton className="h-5 w-3/4" />
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-6 w-1/3" />
+              <Skeleton className="h-9 w-16" />
+            </div>
           </div>
         </div>
       ))}

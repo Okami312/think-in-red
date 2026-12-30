@@ -1,41 +1,39 @@
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { toast } from "sonner"
 import { ProductCard } from "@/components/product-card"
 import { jsonResponse, makeProduct, mockFetch, renderWithProviders, signInAsUser } from "@/test/utils"
 
+jest.mock("sonner", () => ({ toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn(), info: jest.fn() }) }))
+
 describe("ProductCard", () => {
-  it("shows the product, its category, key specs and price, and links to it", () => {
+  it("shows the product's name and price, and links to it", () => {
     renderWithProviders(<ProductCard product={makeProduct({ id: 8 })} />)
     expect(screen.getByRole("heading", { name: "ThinkPad T470" })).toBeInTheDocument()
-    expect(screen.getByText("Laptops · Used")).toBeInTheDocument()
-    // No structured specs: falls back to the first spec rows.
-    expect(screen.getByText("2017 · Intel Core i5-7300U")).toBeInTheDocument()
     expect(screen.getByText(/199[.,]00/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "ThinkPad T470" })).toHaveAttribute("href", "/products/8")
-  })
-
-  it("summarises structured specs and condition", () => {
-    renderWithProviders(
-      <ProductCard
-        product={makeProduct({
-          condition: "refurbished",
-          cpu: "Intel Core i5-8350U",
-          ram_gb: 16,
-          storage_gb: 1000,
-          screen_inches: 14,
-        })}
-      />,
-    )
-    expect(screen.getByText("Laptops · Refurbished")).toBeInTheDocument()
-    expect(screen.getByText("i5-8350U · 16 GB · 1 TB · 14″")).toBeInTheDocument()
   })
 
   it("adds the product to the cart", async () => {
     signInAsUser()
     renderWithProviders(<ProductCard product={makeProduct({ id: 8 })} />)
-    await userEvent.click(screen.getByRole("button", { name: "Add ThinkPad T470 to cart" }))
+    await userEvent.click(screen.getByRole("button", { name: "Buy ThinkPad T470" }))
     const stored = JSON.parse(localStorage.getItem("ecommerce.cart")!)
     expect(stored).toEqual([expect.objectContaining({ quantity: 1, product: expect.objectContaining({ id: 8 }) })])
+  })
+
+  it("says so when all the stock is already in the cart", async () => {
+    signInAsUser()
+    renderWithProviders(<ProductCard product={makeProduct({ id: 8, available_quantity: 1 })} />)
+    const buy = screen.getByRole("button", { name: "Buy ThinkPad T470" })
+    await userEvent.click(buy)
+    expect(toast.success).toHaveBeenCalledWith("Added ThinkPad T470 to cart")
+
+    jest.mocked(toast.success).mockClear()
+    await userEvent.click(buy)
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith("All stock of ThinkPad T470 is already in your cart")
+    expect(JSON.parse(localStorage.getItem("ecommerce.cart")!)).toEqual([expect.objectContaining({ quantity: 1 })])
   })
 
   it("asks guests to sign in, then adds the product once they have", async () => {
@@ -44,7 +42,7 @@ describe("ProductCard", () => {
       jsonResponse({ access_token: "a.eyJleHAiOjk5OTk5OTk5OTl9.b", user: { id: 7, email: "bob@example.com", name: "Bob", role: "user" } }),
     )
     renderWithProviders(<ProductCard product={makeProduct({ id: 8 })} />)
-    await user.click(screen.getByRole("button", { name: "Add ThinkPad T470 to cart" }))
+    await user.click(screen.getByRole("button", { name: "Buy ThinkPad T470" }))
     expect(localStorage.getItem("ecommerce.cart")).toBe("[]")
 
     const dialog = await screen.findByRole("dialog", { name: "Sign In" })
@@ -57,9 +55,10 @@ describe("ProductCard", () => {
     expect(JSON.parse(localStorage.getItem("ecommerce.cart")!)).toEqual([expect.objectContaining({ quantity: 1 })])
   })
 
-  it("can't be added when sold out", () => {
+  it("says why instead of offering Buy when it can't be bought", () => {
     renderWithProviders(<ProductCard product={makeProduct({ available_quantity: 0 })} />)
-    expect(screen.getByRole("button", { name: /to cart/ })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: /^Buy/ })).not.toBeInTheDocument()
+    expect(screen.getByText("Sold Out")).toBeInTheDocument()
   })
 
   it("shows the product photo when there is one", () => {

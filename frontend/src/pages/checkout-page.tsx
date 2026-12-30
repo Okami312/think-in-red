@@ -1,11 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ArrowRightIcon, CheckIcon, InfoIcon, Loader2Icon, LockIcon, MapPinIcon, ShoppingBagIcon } from "lucide-react"
+import { CheckIcon, InfoIcon, LockIcon, ShoppingBagIcon, StoreIcon } from "lucide-react"
 import { motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 import { Controller, useForm, type Control, type FieldPath, type FieldValues } from "react-hook-form"
 import { Link } from "react-router"
 import { z } from "zod"
+import { OrderReceipt } from "@/components/order-receipt"
 import { ProductVisual } from "@/components/product-visual"
+import { ReceiptPrinter } from "@/components/receipt-printer"
 import { Seo } from "@/components/seo"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -15,7 +17,7 @@ import { Separator } from "@/components/ui/separator"
 import { useAuth } from "@/lib/auth"
 import { useAuthDialog } from "@/lib/auth-dialog"
 import { useCart, type CartItem } from "@/lib/cart"
-import { formatDate, formatPrice } from "@/lib/format"
+import { formatPrice } from "@/lib/format"
 import { EASE_OUT } from "@/lib/motion"
 import { accountKeyFor, createOrder, FREE_SHIPPING_THRESHOLD, totalsFor, type Order } from "@/lib/orders"
 import type { Account } from "@/lib/types"
@@ -126,6 +128,8 @@ function CheckoutContents({ account }: { account: Account }) {
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current)
         timerRef.current = null
+        // Folding the checkout away (cart-pill.tsx) also ends up here, but keeps this state.
+        setPlacing(false)
       }
     }
   }, [])
@@ -160,7 +164,6 @@ function CheckoutContents({ account }: { account: Account }) {
       // Only clear the cart and show the confirmation after the order was persisted.
       cart.clear()
       setOrder(created)
-      window.scrollTo({ top: 0 })
     } catch {
       if (mountedRef.current) {
         setPlaceError("We couldn't save your order in this browser. Your cart is unchanged — please try again.")
@@ -173,11 +176,15 @@ function CheckoutContents({ account }: { account: Account }) {
   const checkoutSeo = (
     <Seo title="Checkout" description="Review your details, payment and mock order before confirmation." noIndex />
   )
-  if (order)
+  if (placing || order)
     return (
       <>
-        <Seo title="Order Confirmed" description="Your ThinkInRed demo order confirmation." noIndex />
-        <Success order={order} />
+        {order ? (
+          <Seo title="Order Confirmed" description="Your ThinkInRed demo order confirmation." noIndex />
+        ) : (
+          checkoutSeo
+        )}
+        <OrderStatus items={cart.items} order={order} />
       </>
     )
   if (cart.items.length === 0) return <>{checkoutSeo}<EmptyCart /></>
@@ -223,7 +230,6 @@ function CheckoutContents({ account }: { account: Account }) {
               <ReviewStep
                 details={details}
                 payment={payment}
-                placing={placing}
                 error={placeError}
                 onEdit={setStep}
                 onBack={() => setStep("payment")}
@@ -422,7 +428,6 @@ function PaymentForm({
 function ReviewStep({
   details,
   payment,
-  placing,
   error,
   onEdit,
   onBack,
@@ -430,7 +435,6 @@ function ReviewStep({
 }: {
   details: Details
   payment: Payment
-  placing: boolean
   error: string | null
   onEdit: (step: Step) => void
   onBack: () => void
@@ -479,12 +483,11 @@ function ReviewStep({
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="button" variant="ghost" size="lg" className="rounded-full" onClick={onBack} disabled={placing}>
+        <Button type="button" variant="ghost" size="lg" className="rounded-full" onClick={onBack}>
           Back
         </Button>
-        <Button type="button" size="lg" className="rounded-full px-7" onClick={onPlace} disabled={placing}>
-          {placing && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
-          {placing ? "Processing…" : "Place order"}
+        <Button type="button" size="lg" className="rounded-full px-7" onClick={onPlace}>
+          Place order
         </Button>
       </div>
     </div>
@@ -540,92 +543,63 @@ function OrderSummary({ items, className }: { items: CartItem[]; className?: str
   )
 }
 
-function Success({ order }: { order: Order }) {
-  const firstName = order.name.trim().split(/\s+/)[0]
-  const itemCount = order.items.reduce((n, item) => n + item.quantity, 0)
+/** Scrolls the page, or the cart pill's panel on phones, back up to the printer. */
+const scrollToStart = (node: HTMLElement | null) => node?.scrollIntoView()
+
+/** From "Place order" to the confirmation: the printer works while the order is saved, then prints its receipt. */
+function OrderStatus({ items, order }: { items: CartItem[]; order: Order | null }) {
+  const lines = order?.items ?? items.map(({ product, quantity }) => ({ name: product.name, quantity }))
+  const itemCount = lines.reduce((count, line) => count + line.quantity, 0)
+  const totals = order?.totals ?? totalsFor(items)
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center px-4 py-16 text-center">
-      <div className="relative flex size-20 items-center justify-center">
-        <span aria-hidden className="absolute inset-0 rounded-full border border-primary/15" />
-        <motion.span
-          initial={{ scale: 0.4, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 260, damping: 18 }}
-          className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary shadow-lg shadow-primary/10"
-        >
-          <CheckIcon className="size-6" strokeWidth={2} aria-hidden />
-        </motion.span>
-      </div>
-
-      <p role="status" className="mt-6 font-mono text-[11px] tracking-[0.25em] text-primary uppercase">
-        Order confirmed
-      </p>
-      <h1 className="mt-3 text-3xl font-bold tracking-tight text-balance">Thank you, {firstName}.</h1>
-      <p className="mt-2 font-mono text-xs text-muted-foreground">{order.id}</p>
-      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-        A confirmation would be sent to {order.email}. No payment was processed — this demo order is saved to your
-        account in this browser only.
-      </p>
-
-      <div className="mt-8 w-full rounded-xl border bg-card p-5 text-left shadow-(--shadow-card)">
-        <div className="flex items-baseline justify-between gap-4 border-b pb-4">
-          <div>
-            <h2 className="text-sm font-medium">Order summary</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {itemCount} {itemCount === 1 ? "item" : "items"} · {formatDate(order.createdAt)}
-            </p>
-          </div>
-          <span className="rounded-full bg-muted px-2.5 py-1 font-mono text-[10px] tracking-[0.15em] text-muted-foreground uppercase">
-            Demo
-          </span>
-        </div>
-
-        <dl className="mt-4 space-y-4">
-          {order.totals.map((t) => (
-            <div key={t.currency} className="space-y-2 text-sm">
-              {order.totals.length > 1 && (
-                <span className="block font-mono text-xs text-muted-foreground">{t.currency}</span>
-              )}
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Subtotal</dt>
-                <dd className="tabular-nums">{formatPrice(t.subtotal, t.currency)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Shipping</dt>
-                <dd className="tabular-nums">{t.shipping === 0 ? "Free" : formatPrice(t.shipping, t.currency)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between border-t pt-3">
-                <dt className="font-medium">Total</dt>
-                <dd className="font-mono text-lg font-medium tabular-nums">{formatPrice(t.total, t.currency)}</dd>
-              </div>
+    // min-h-svh keeps the footer out of sight, so it doesn't jump when the paper comes out
+    <div
+      ref={scrollToStart}
+      className="mx-auto flex min-h-svh max-w-[30rem] scroll-mt-20 flex-col items-center gap-6 px-4 py-10 text-center"
+    >
+      <h1 className="text-3xl font-bold tracking-tight text-balance">
+        {order ? `Thank you, ${order.name.trim().split(/\s+/)[0]}.` : "Almost yours."}
+      </h1>
+      <ReceiptPrinter
+        // Leaving while the order is processed cancels it, so this button only comes with the receipt.
+        action={
+          order && (
+            <Button size="sm" className="animate-enter after:absolute after:-inset-2" asChild>
+              <Link to="/shop">
+                <StoreIcon data-icon="inline-start" />
+                Back to the shop
+              </Link>
+            </Button>
+          )
+        }
+        screen={
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="truncate">{lines.map((line) => line.name).join(", ")}</p>
+              <p className="text-muted-foreground">
+                {itemCount} {itemCount === 1 ? "item" : "items"}
+              </p>
             </div>
-          ))}
-        </dl>
-
-        <div className="mt-5 flex items-start gap-3 border-t pt-4">
-          <MapPinIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          <div>
-            <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">Shipping to</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              {order.address.line1}
-              <br />
-              {order.address.postalCode} {order.address.city}, {order.address.country}
-            </p>
+            <div className="shrink-0 text-right text-sm font-medium">
+              {totals.map((t) => (
+                <p key={t.currency}>{formatPrice(t.total, t.currency)}</p>
+              ))}
+            </div>
           </div>
-        </div>
-      </div>
-
-      <div className="mt-8 flex flex-col gap-2 sm:flex-row">
-        <Button size="lg" variant="outline" className="h-11 rounded-full px-6" asChild>
-          <Link to="/orders">View order history</Link>
-        </Button>
-        <Button size="lg" className="h-11 rounded-full px-6" asChild>
-          <Link to="/shop">
-            Back to the shop
-            <ArrowRightIcon data-icon="inline-end" />
-          </Link>
-        </Button>
-      </div>
+        }
+        receipt={order && <OrderReceipt order={order} />}
+      />
+      {order && (
+        <>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            A confirmation would be sent to {order.email}. This demo order is saved to your account in this browser
+            only.
+          </p>
+          <Button size="lg" variant="outline" className="h-11 rounded-full px-6" asChild>
+            <Link to="/orders">View order history</Link>
+          </Button>
+        </>
+      )}
     </div>
   )
 }

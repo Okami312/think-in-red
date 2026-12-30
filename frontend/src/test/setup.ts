@@ -1,4 +1,9 @@
 import "@testing-library/jest-dom"
+import { configure } from "@testing-library/react"
+
+// waitFor and findBy give up after 1 s by default. The shop's search needs ~0.6 s
+// (typing pause, request, cards leaving) and up to 1.6 s when every core is busy.
+configure({ asyncUtilTimeout: 5000 })
 
 // Browser APIs jsdom doesn't implement.
 

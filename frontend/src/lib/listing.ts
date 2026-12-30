@@ -86,7 +86,7 @@ export function structuredSpecs(product: Product): { label: string; value: strin
 }
 
 /**
- * One line for a product card, e.g. "i7-10510U · 16 GB · 512 GB · 14″".
+ * The key specs on one line, e.g. "i7-10510U · 16 GB · 512 GB · 14″".
  * Falls back to the first spec rows for listings without structured specs.
  */
 export function cardSpecs(product: Product): string {

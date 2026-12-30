@@ -1,6 +1,7 @@
 import { ArrowUpRightIcon } from "lucide-react"
 import { Link } from "react-router"
 import { NewsletterForm } from "@/components/newsletter-form"
+import { cn } from "@/lib/utils"
 
 const CONTACT_EMAIL = "baltaglaurentiu99@gmail.com"
 const FOOTER_WORDMARK = "THINK IN RED"
@@ -14,9 +15,9 @@ const NAVIGATION_ITEMS = [
   { label: "Sell an Item", to: "/sell" },
 ]
 
-export function StoreFooter() {
+export function StoreFooter({ className }: { className?: string }) {
   return (
-    <footer className="border-t border-primary/20 bg-[#f5f2ea] text-primary">
+    <footer className={cn("border-t border-primary/20 bg-[#f5f2ea] text-primary", className)}>
       <div className="w-full px-[max(1rem,1.5vw)] pt-14 sm:pt-20">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[2fr_0.75fr_0.75fr] xl:gap-10">
           <div>
