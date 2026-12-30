@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useAuth } from "@/lib/auth"
 import { loadOrders } from "@/lib/orders"
@@ -78,6 +78,21 @@ describe("CheckoutPage", () => {
     signInAsUser()
     renderCheckout()
     expect(screen.getByRole("heading", { name: "Your cart is empty" })).toBeInTheDocument()
+  })
+
+  it("changes quantity and removes items from the order summary", async () => {
+    signInAsUser()
+    seedCart()
+    const user = userEvent.setup()
+    renderCheckout()
+
+    await user.click(screen.getByLabelText("Increase quantity of ThinkPad T480"))
+    // the quantity readout sits between the two buttons; €558.00 shows up as line, subtotal and total
+    expect(screen.getByLabelText("Decrease quantity of ThinkPad T480").nextSibling).toHaveTextContent("2")
+    expect(within(screen.getByLabelText("Order summary")).getAllByText("€558.00").length).toBeGreaterThan(0)
+
+    await user.click(screen.getByLabelText("Remove ThinkPad T480"))
+    expect(await screen.findByRole("heading", { name: "Your cart is empty" })).toBeInTheDocument()
   })
 
   it("validates the details step before continuing", async () => {

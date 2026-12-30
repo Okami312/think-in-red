@@ -29,10 +29,12 @@ describe("CartSheet", () => {
     Element.prototype.getAnimations = () => []
   })
 
-  it("shows an empty state", async () => {
+  it("shows an empty state, with the header cart hidden on phones in favor of the bottom pill", async () => {
     const user = userEvent.setup()
     renderCart([])
-    await user.click(screen.getByRole("button", { name: "Cart, 0 items" }))
+    const trigger = screen.getByRole("button", { name: "Cart, 0 items" })
+    expect(trigger).toHaveClass("hidden", "sm:inline-flex")
+    await user.click(trigger)
     expect(screen.getByText("Nothing here yet.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Checkout" })).not.toBeInTheDocument()
   })

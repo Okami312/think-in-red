@@ -64,6 +64,16 @@ describe("ShopPage", () => {
     expect(lastSearch(fetchMock)).toEqual({ limit: "24" })
   })
 
+  it("uses a large Shop All header with the result count beside the title", async () => {
+    renderShop()
+    const heading = await screen.findByRole("heading", { level: 1, name: "Shop All" })
+    const header = heading.closest("header")!
+    expect(heading).toHaveClass("text-4xl", "sm:text-5xl", "lg:text-6xl", "text-white")
+    expect(within(header).queryByText("Shop")).not.toBeInTheDocument()
+    expect(within(header).queryByText(/Every ThinkPad listing/)).not.toBeInTheDocument()
+    expect(await within(header).findByText("3 products")).toBeInTheDocument()
+  })
+
   it("asks for the category in the URL", async () => {
     const { fetchMock } = renderShop("/shop?category=mice")
     expect(await screen.findByRole("heading", { level: 1, name: "Mice" })).toBeInTheDocument()
@@ -161,7 +171,7 @@ describe("ShopPage", () => {
   it("ignores unknown values in the URL", async () => {
     const { fetchMock } = renderShop("/shop?sort=cheapest&category=phones&condition=mint&min_ram=lots")
     await screen.findByText("ThinkPad T470")
-    expect(screen.getByRole("heading", { level: 1, name: "Everything" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Shop All" })).toBeInTheDocument()
     expect(lastSearch(fetchMock)).toEqual({ limit: "24" })
   })
 

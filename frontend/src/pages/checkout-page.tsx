@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CheckIcon, InfoIcon, LockIcon, ShoppingBagIcon, StoreIcon } from "lucide-react"
+import { CheckIcon, InfoIcon, LockIcon, MinusIcon, PlusIcon, ShoppingBagIcon, StoreIcon, Trash2Icon } from "lucide-react"
 import { motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 import { Controller, useForm, type Control, type FieldPath, type FieldValues } from "react-hook-form"
 import { Link } from "react-router"
+import { toast } from "sonner"
 import { z } from "zod"
 import { OrderReceipt } from "@/components/order-receipt"
 import { ProductVisual } from "@/components/product-visual"
@@ -128,7 +129,7 @@ function CheckoutContents({ account }: { account: Account }) {
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current)
         timerRef.current = null
-        // Folding the checkout away (cart-pill.tsx) also ends up here, but keeps this state.
+        // Unmounting mid-place also ends up here, but keeps this state.
         setPlacing(false)
       }
     }
@@ -496,6 +497,13 @@ function ReviewStep({
 
 function OrderSummary({ items, className }: { items: CartItem[]; className?: string }) {
   const totals = totalsFor(items)
+  const cart = useCart()
+  // Same undo window as the cart sheet: no confirm dialog for a removal.
+  const removeWithUndo = ({ id, name }: CartItem["product"]) => {
+    const before = cart.items
+    cart.remove(id)
+    toast(`Removed ${name}`, { action: { label: "Undo", onClick: () => cart.replace(before) } })
+  }
   return (
     <aside className={cn("rounded-xl border bg-card p-5 lg:sticky lg:top-24", className)} aria-label="Order summary">
       <h2 className="text-sm font-medium">Order summary</h2>
@@ -510,7 +518,35 @@ function OrderSummary({ items, className }: { items: CartItem[]; className?: str
             />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{product.name}</p>
-              <p className="text-xs text-muted-foreground">Qty {quantity}</p>
+              <div className="mt-1 flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label={`Decrease quantity of ${product.name}`}
+                  onClick={() => cart.setQuantity(product.id, quantity - 1)}
+                >
+                  <MinusIcon />
+                </Button>
+                <span className="w-6 text-center text-xs tabular-nums">{quantity}</span>
+                <Button
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label={`Increase quantity of ${product.name}`}
+                  disabled={quantity >= product.available_quantity}
+                  onClick={() => cart.setQuantity(product.id, quantity + 1)}
+                >
+                  <PlusIcon />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-muted-foreground"
+                  aria-label={`Remove ${product.name}`}
+                  onClick={() => removeWithUndo(product)}
+                >
+                  <Trash2Icon />
+                </Button>
+              </div>
             </div>
             <span className="text-sm tabular-nums">{formatPrice(product.price * quantity, product.currency)}</span>
           </li>
@@ -543,7 +579,7 @@ function OrderSummary({ items, className }: { items: CartItem[]; className?: str
   )
 }
 
-/** Scrolls the page, or the cart pill's panel on phones, back up to the printer. */
+/** Scrolls the page back up to the receipt printer. */
 const scrollToStart = (node: HTMLElement | null) => node?.scrollIntoView()
 
 /** From "Place order" to the confirmation: the printer works while the order is saved, then prints its receipt. */

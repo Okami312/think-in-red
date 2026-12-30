@@ -70,6 +70,8 @@ export const CATALOG: SeedProduct[] = [
   },
   {
     name: 'ThinkPad X220',
+    image: 'x220.webp',
+    gallery: ['x220-2.webp', 'x220-3.webp', 'x220-4.webp', 'x220-5.webp'],
     category: 'laptops',
     description:
       'The cult classic: the last X-series with the 7-row keyboard, a 12.5" IPS panel and a chassis you can fix with a screwdriver.',

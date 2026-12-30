@@ -59,8 +59,9 @@ export function CartSheet() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
+      {/* Phones use the bottom cart pill instead of a top-bar icon. */}
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon" className="relative" aria-label={`Cart, ${cart.count} items`}>
+        <Button variant="outline" size="icon" className="relative hidden sm:inline-flex" aria-label={`Cart, ${cart.count} items`}>
           <ShoppingCartIcon />
           {cart.count > 0 && (
             <span ref={badgeRef} className="absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground tabular-nums">

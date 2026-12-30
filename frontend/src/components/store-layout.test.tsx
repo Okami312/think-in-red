@@ -82,6 +82,63 @@ describe("StoreLayout", () => {
     expect(router.state.location.pathname).toBe("/shop")
   })
 
+  it("opens a full-screen editorial menu and closes with its button or Escape", async () => {
+    const user = userEvent.setup()
+    renderStore()
+    expect(screen.getByRole("button", { name: "Open menu" })).toHaveClass("size-11", "sm:size-9", "lg:hidden")
+    await user.click(screen.getByRole("button", { name: "Open menu" }))
+    const dialog = screen.getByRole("dialog", { name: "Menu" })
+    expect(within(dialog).getByRole("button", { name: "Go back" })).toHaveClass("sm:hidden")
+    expect(dialog).toHaveAttribute("data-side", "left")
+    expect(dialog).toHaveClass(
+      "h-dvh",
+      "w-full",
+      "data-[side=left]:data-open:slide-in-from-left",
+      "data-[side=left]:data-closed:slide-out-to-left",
+      "motion-reduce:animate-none",
+    )
+    expect(within(dialog).queryByText("Browse the collection.")).not.toBeInTheDocument()
+    const navigation = within(dialog).getByRole("navigation", { name: "Categories" })
+    expect(navigation).not.toHaveClass("grid")
+    expect(navigation).toHaveClass("min-h-0", "flex-1", "overflow-y-auto")
+    expect(within(navigation).getAllByRole("link")).toHaveLength(8)
+    expect(within(navigation).queryByText("01")).not.toBeInTheDocument()
+    expect(within(navigation).getByRole("link", { name: "Shop All" })).not.toHaveClass("border-b")
+
+    await user.click(within(dialog).getByRole("button", { name: "Close menu" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }))
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+  })
+
+  it("goes back with the top-left arrow in the mobile menu", async () => {
+    const user = userEvent.setup()
+    const { router } = renderStore("/shop")
+    await act(() => router.navigate("/sell"))
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }))
+    const dialog = screen.getByRole("dialog", { name: "Menu" })
+    await user.click(within(dialog).getByRole("button", { name: "Go back" }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/shop"))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+  })
+
+  it("marks only the current page in the mobile menu, and closes it when the logo is tapped", async () => {
+    const user = userEvent.setup()
+    const { router } = renderStore("/shop?category=monitors")
+    await user.click(screen.getByRole("button", { name: "Open menu" }))
+    const menu = within(screen.getByRole("dialog", { name: "Menu" }))
+    const current = menu.getAllByRole("link", { current: "page" })
+    expect(current).toHaveLength(1)
+    expect(current[0]).toHaveAccessibleName("Monitors")
+    await user.click(menu.getByRole("link", { name: "ThinkInRed home" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(router.state.location.pathname).toBe("/")
+  })
+
   it("links to the comparison page with the selected count on desktop and mobile", async () => {
     const user = userEvent.setup()
     localStorage.setItem(

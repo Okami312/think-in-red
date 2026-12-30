@@ -9,10 +9,12 @@ import { cn } from "@/lib/utils"
 export function CompareButton({
   product,
   showLabel = false,
+  iconOnlyOnMobile = false,
   className,
 }: {
   product: Product
   showLabel?: boolean
+  iconOnlyOnMobile?: boolean
   className?: string
 }) {
   const comparison = useCompare()
@@ -40,12 +42,16 @@ export function CompareButton({
         "relative z-10",
         !showLabel && "rounded-full shadow-sm backdrop-blur",
         !showLabel && !selected && "bg-background/85",
+        iconOnlyOnMobile && "max-sm:size-14! max-sm:gap-0 max-sm:rounded-full max-sm:px-0",
         className,
       )}
       onClick={toggle}
     >
-      <GitCompareArrowsIcon data-icon={showLabel ? "inline-start" : undefined} />
-      {showLabel && "Compare"}
+      <GitCompareArrowsIcon
+        data-icon={showLabel && !iconOnlyOnMobile ? "inline-start" : undefined}
+        className={iconOnlyOnMobile ? "max-sm:size-6" : undefined}
+      />
+      {showLabel && <span className={cn(iconOnlyOnMobile && "max-sm:hidden")}>Compare</span>}
     </Button>
   )
 }

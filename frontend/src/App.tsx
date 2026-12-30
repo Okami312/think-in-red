@@ -1,20 +1,28 @@
 import { QueryClientProvider } from "@tanstack/react-query"
 import { MotionConfig } from "motion/react"
 import { HelmetProvider } from "react-helmet-async"
-import { createBrowserRouter, Outlet, RouterProvider } from "react-router"
+import { createBrowserRouter, Navigate, Outlet, RouterProvider } from "react-router"
 import { ErrorBoundary } from "@/components/error-boundary"
 import { RouteLoadingBar } from "@/components/route-loading-bar"
 import { ThemeProvider } from "@/components/theme-provider"
 import { StoreLayout } from "@/components/store-layout"
 import { Toaster } from "@/components/ui/sonner"
-import { AuthProvider } from "@/lib/auth"
+import { AuthProvider, useAuth } from "@/lib/auth"
 import { AuthDialogProvider } from "@/lib/auth-dialog"
-import { CartProvider } from "@/lib/cart"
+import { CartProvider, useCart } from "@/lib/cart"
 import { CompareProvider } from "@/lib/compare"
 import { WishlistProvider } from "@/lib/wishlist"
 import { RecentlyViewedProvider } from "@/lib/recently-viewed"
 import { createQueryClient } from "@/lib/query-client"
+import { useMediaQuery } from "@/lib/use-media-query"
 import { HomePage } from "@/pages/home-page"
+
+/** The landing page is for guests; signed-in visitors go straight to the catalog. */
+function GuestHomePage() {
+  const { isAuthenticated } = useAuth()
+  if (isAuthenticated) return <Navigate to="/shop" replace />
+  return <HomePage />
+}
 
 const queryClient = createQueryClient()
 
@@ -32,7 +40,7 @@ const router = createBrowserRouter([
         children: [
           // Home is in the main bundle: it's the landing page and renders the LCP.
           // The other pages load on navigation, keeping the first download small.
-          { index: true, element: <HomePage /> },
+          { index: true, element: <GuestHomePage /> },
           { path: "shop", lazy: async () => ({ Component: (await import("@/pages/shop-page")).ShopPage }) },
           { path: "products/:id", lazy: async () => ({ Component: (await import("@/pages/product-page")).ProductPage }) },
           { path: "sellers/:id", lazy: async () => ({ Component: (await import("@/pages/seller-page")).SellerPage }) },
@@ -75,7 +83,7 @@ export default function App() {
                       <WishlistProvider>
                         <RecentlyViewedProvider>
                           <RouterProvider router={router} />
-                          <Toaster richColors position="top-center" />
+                          <AppToaster />
                         </RecentlyViewedProvider>
                       </WishlistProvider>
                     </CompareProvider>
@@ -88,4 +96,13 @@ export default function App() {
       </HelmetProvider>
     </ErrorBoundary>
   )
+}
+
+function AppToaster() {
+  // Phones get a bottom-center toast; wider screens use the bottom-right corner.
+  const phone = useMediaQuery("(max-width: 639px)")
+  const { count } = useCart()
+  // Keep toasts clear of the bottom cart pill when the phone cart has items.
+  const offset = phone && count > 0 ? { bottom: "5.25rem" } : undefined
+  return <Toaster richColors position={phone ? "bottom-center" : "bottom-right"} offset={offset} mobileOffset={offset} />
 }

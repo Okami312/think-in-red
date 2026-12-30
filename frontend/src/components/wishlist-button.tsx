@@ -11,10 +11,12 @@ const SIGN_IN_REASON = "Sign in or create an account to save items to your wishl
 export function WishlistButton({
   product,
   showLabel = false,
+  iconOnlyOnMobile = false,
   className,
 }: {
   product: Product
   showLabel?: boolean
+  iconOnlyOnMobile?: boolean
   className?: string
 }) {
   const wishlist = useWishlist()
@@ -32,6 +34,7 @@ export function WishlistButton({
         "relative z-10",
         !showLabel && "rounded-full shadow-sm backdrop-blur",
         !showLabel && !saved && "bg-background/85",
+        iconOnlyOnMobile && "max-sm:size-14! max-sm:gap-0 max-sm:rounded-full max-sm:px-0",
         className,
       )}
       onClick={() =>
@@ -42,8 +45,13 @@ export function WishlistButton({
         }, SIGN_IN_REASON)
       }
     >
-      <HeartIcon data-icon={showLabel ? "inline-start" : undefined} className={cn(saved && "fill-current")} />
-      {showLabel && (saved ? "Saved to Wishlist" : "Add to Wishlist")}
+      <HeartIcon
+        data-icon={showLabel && !iconOnlyOnMobile ? "inline-start" : undefined}
+        className={cn(saved && "fill-current", iconOnlyOnMobile && "max-sm:size-6")}
+      />
+      {showLabel && (
+        <span className={cn(iconOnlyOnMobile && "max-sm:hidden")}>{saved ? "Saved to Wishlist" : "Add to Wishlist"}</span>
+      )}
     </Button>
   )
 }

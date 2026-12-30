@@ -4,6 +4,7 @@ import { NewsletterForm } from "@/components/newsletter-form"
 import { cn } from "@/lib/utils"
 
 const CONTACT_EMAIL = "baltaglaurentiu99@gmail.com"
+const CONTACT_EMAIL_LABEL = "thinkinred@gmail.com"
 const FOOTER_WORDMARK = "THINK IN RED"
 
 const NAVIGATION_ITEMS = [
@@ -21,17 +22,17 @@ export function StoreFooter({ className }: { className?: string }) {
       <div className="w-full px-[max(1rem,1.5vw)] pt-14 sm:pt-20">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[2fr_0.75fr_0.75fr] xl:gap-10">
           <div>
-            <div className="flex items-start gap-4 sm:gap-6">
+            <div className="flex items-center gap-4 sm:gap-6">
               <a
                 href={`mailto:${CONTACT_EMAIL}`}
                 className="block text-[clamp(1.65rem,5vw,4rem)] leading-[0.95] font-bold tracking-[-0.055em] break-all underline-offset-8 hover:underline lg:text-[clamp(1.65rem,3vw,3.5rem)] lg:break-normal lg:whitespace-nowrap"
               >
-                {CONTACT_EMAIL}
+                {CONTACT_EMAIL_LABEL}
               </a>
               <a
                 href={`mailto:${CONTACT_EMAIL}`}
-                aria-label={`Email ${CONTACT_EMAIL}`}
-                className="mt-2 inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-primary/30 transition-colors hover:bg-primary hover:text-primary-foreground sm:size-12"
+                aria-label={`Email ${CONTACT_EMAIL_LABEL}`}
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-primary/30 transition-colors hover:bg-primary hover:text-primary-foreground sm:size-12"
               >
                 <ArrowUpRightIcon className="size-5" />
               </a>

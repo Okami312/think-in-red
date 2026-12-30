@@ -59,7 +59,8 @@ export function ReceiptPrinter({
           <>
             {/* With reduced motion the app's MotionConfig skips the feed, and this still reports completion. */}
             <motion.div
-              className="will-change-transform"
+              // -mt-2: the receipt's torn top edge stays inside the slot
+              className="-mt-2 will-change-transform"
               initial={{ y: "-100%" }}
               animate={{ y: FEED }}
               transition={{ duration: 1.75, ease: [0.77, 0, 0.175, 1] }}

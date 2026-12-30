@@ -1,5 +1,8 @@
 import "@testing-library/jest-dom"
 import { configure } from "@testing-library/react"
+import { silenceMotionReducedMotionWarning } from "@/lib/motion-warning"
+
+silenceMotionReducedMotionWarning()
 
 // waitFor and findBy give up after 1 s by default. The shop's search needs ~0.6 s
 // (typing pause, request, cards leaving) and up to 1.6 s when every core is busy.

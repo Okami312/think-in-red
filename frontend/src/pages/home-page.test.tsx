@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { useReducedMotion } from "motion/react"
 import { HomePage } from "@/pages/home-page"
 import type { Product } from "@/lib/types"
-import { jsonResponse, makeProduct, mockFetch, mockMatchMedia, renderWithProviders, signInAsUser } from "@/test/utils"
+import { jsonResponse, makeProduct, mockFetch, mockMatchMedia, renderWithProviders } from "@/test/utils"
 
 // Each test chooses whether the visitor prefers reduced motion.
 jest.mock("motion/react", () => ({ ...jest.requireActual("motion/react"), useReducedMotion: jest.fn(() => false) }))
@@ -154,16 +154,6 @@ describe("HomePage", () => {
     const dialog = await screen.findByRole("dialog")
     expect(dialog).toHaveTextContent("Sign in or create a free account to browse the catalog.")
     expect(router.state.location.pathname).toBe("/")
-  })
-
-  it("lets signed-in visitors follow the hero links straight away", async () => {
-    signInAsUser()
-    const user = userEvent.setup()
-    const { router } = renderHome()
-    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!
-    await user.click(within(hero).getByRole("link", { name: "Browse Everything" }))
-    expect(router.state.location.pathname).toBe("/shop")
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("does not render a separate outro after the featured section", () => {

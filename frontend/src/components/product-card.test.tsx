@@ -22,17 +22,22 @@ describe("ProductCard", () => {
     expect(stored).toEqual([expect.objectContaining({ quantity: 1, product: expect.objectContaining({ id: 8 }) })])
   })
 
-  it("says so when all the stock is already in the cart", async () => {
+  it("replaces Buy with faded text once all the stock is in the cart", async () => {
     signInAsUser()
     renderWithProviders(<ProductCard product={makeProduct({ id: 8, available_quantity: 1 })} />)
-    const buy = screen.getByRole("button", { name: "Buy ThinkPad T470" })
-    await userEvent.click(buy)
+    await userEvent.click(screen.getByRole("button", { name: "Buy ThinkPad T470" }))
     expect(toast.success).toHaveBeenCalledWith("Added ThinkPad T470 to cart")
 
     jest.mocked(toast.success).mockClear()
-    await userEvent.click(buy)
+    jest.mocked(toast.error).mockClear()
+    const note = screen.getByText("Not available now")
+    expect(note.tagName).toBe("SPAN")
+    expect(note).toHaveClass("h-9", "text-muted-foreground", "opacity-60")
+    expect(screen.queryByRole("button", { name: "Buy ThinkPad T470" })).not.toBeInTheDocument()
+
+    await userEvent.click(note)
     expect(toast.success).not.toHaveBeenCalled()
-    expect(toast.error).toHaveBeenCalledWith("All stock of ThinkPad T470 is already in your cart")
+    expect(toast.error).not.toHaveBeenCalled()
     expect(JSON.parse(localStorage.getItem("ecommerce.cart")!)).toEqual([expect.objectContaining({ quantity: 1 })])
   })
 

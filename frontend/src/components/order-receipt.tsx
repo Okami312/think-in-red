@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils"
 export function OrderReceipt({ order }: { order: Order }) {
   const itemCount = order.items.reduce((count, item) => count + item.quantity, 0)
   return (
-    // The shadow sits outside the masked paper, so it follows the torn edge.
+    // The shadow sits outside the masked paper, so it follows the torn edges.
     <article aria-label={`Order ${order.id}`} className="drop-shadow-lg">
-      {/* Mask: one 12px tooth pointing down, repeated along the bottom edge */}
-      <div className="space-y-4 bg-white [mask:conic-gradient(from_-45deg_at_bottom,#0000,#000_1deg_89deg,#0000_90deg)_50%/12px_100%] px-5 pt-8 pb-10 font-mono text-xs text-neutral-900 sm:px-6">
+      {/* Mask: one 12px tooth, repeated along the top and bottom edges. The halves overlap (51%) so no seam shows. */}
+      <div className="space-y-4 bg-white [mask:conic-gradient(from_135deg_at_top,#0000,#000_1deg_89deg,#0000_90deg)_top/12px_51%_repeat-x,conic-gradient(from_-45deg_at_bottom,#0000,#000_1deg_89deg,#0000_90deg)_bottom/12px_51%_repeat-x] px-5 py-10 font-mono text-xs text-neutral-900 sm:px-6">
         <header className="space-y-1 text-center">
           <p className="text-lg font-medium" translate="no">
             ThinkInRed

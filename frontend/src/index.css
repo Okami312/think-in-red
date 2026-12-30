@@ -229,29 +229,79 @@
   animation: pop 420ms var(--ease-out) var(--delay, 0ms) backwards;
 }
 
-
-/* The cart pill unfolding into the checkout, and folding back (cart-pill.tsx). The folded end is
-   the pill's own place and shape: 3.5rem tall, 1rem from the screen edges, and 0.75rem below the
-   top of the panel. --fold-to moves the panel out of sight when there is no pill to fold into. */
+/* Phone cart pill unfolding into the checkout. The panel starts as the pill itself
+   (same height, inset and corner radius) and grows upwards to fill the screen.
+   A pill-shaped face stays visible during the morph and crossfades into the slim
+   header, so neither end jumps to different content. Folding reverses the sequence;
+   [--fold-to:100%] slides it off-screen when the pill is gone. Both states keep
+   their final keyframe while Activity keeps the panel mounted. */
 @keyframes checkout-unfold {
   from {
     transform: translateY(calc(100% - 5.25rem));
     clip-path: inset(0.75rem 1rem calc(100% - 4.25rem) round 1.75rem);
   }
-  to { clip-path: inset(0 round 1.5rem 1.5rem 0 0); }
+  to {
+    transform: translateY(0);
+    clip-path: inset(0 round 1.5rem 1.5rem 0 0);
+  }
 }
 @keyframes checkout-fold {
-  from { clip-path: inset(0 round 1.5rem 1.5rem 0 0); }
+  from {
+    transform: translateY(0);
+    clip-path: inset(0 round 1.5rem 1.5rem 0 0);
+  }
   to {
     transform: translateY(var(--fold-to, calc(100% - 5.25rem)));
     clip-path: inset(0.75rem 1rem calc(100% - 4.25rem) round 1.75rem);
   }
 }
+@keyframes checkout-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes checkout-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes checkout-body-in {
+  from { opacity: 0; transform: translateY(1.5rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes checkout-body-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(0.75rem); }
+}
+.checkout-panel {
+  will-change: transform, clip-path;
+}
 .checkout-panel[data-state="open"] {
-  animation: checkout-unfold 500ms cubic-bezier(0.32, 0.72, 0, 1);
+  animation: checkout-unfold 560ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 .checkout-panel[data-state="closed"] {
-  animation: checkout-fold 400ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  pointer-events: none;
+  animation: checkout-fold 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.checkout-pill-face { opacity: 1; }
+.checkout-header { opacity: 0; pointer-events: none; }
+.checkout-panel-body { opacity: 0; }
+.checkout-panel[data-state="open"] .checkout-pill-face {
+  animation: checkout-fade-out 180ms ease-in 140ms both;
+}
+.checkout-panel[data-state="open"] .checkout-header {
+  pointer-events: auto;
+  animation: checkout-fade-in 240ms ease-out 240ms both;
+}
+.checkout-panel[data-state="open"] .checkout-panel-body {
+  animation: checkout-body-in 360ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+.checkout-panel[data-state="closed"] .checkout-pill-face {
+  animation: checkout-fade-in 240ms ease-out 120ms both;
+}
+.checkout-panel[data-state="closed"] .checkout-header {
+  animation: checkout-fade-out 180ms ease-in 80ms both;
+}
+.checkout-panel[data-state="closed"] .checkout-panel-body {
+  animation: checkout-body-out 160ms ease-in 60ms both;
 }
 
 /* Endless model-name strip (content is duplicated, so -50% loops seamlessly). */
@@ -308,18 +358,31 @@
   animation: footer-logo-dot-pulse 650ms ease-in-out 3;
 }
 
+@media (min-width: 640px) {
+  /* Toasts go in the bottom-right corner, above whatever is already there:
+     the "Back to top" arrow or the open cart's Checkout button. */
+  body:has([aria-label="Back to top"]) [data-sonner-toaster] { bottom: 5rem; }
+  body:has([data-slot="sheet-footer"]) [data-sonner-toaster] { bottom: 9.5rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Fewer and gentler: keep fades, drop movement. */
   .animate-enter { animation-name: enter-fade; }
   .animate-pop { animation-name: enter-fade; }
-  /* instant, but not off: cart-pill.tsx waits for the end of the fold */
-  .checkout-panel[data-state] { animation-duration: 1ms; }
   /* decorative loops stop entirely */
   .marquee, .scroll-cue { animation: none; }
   .footer-logo:is(:hover, :focus-visible) .footer-logo-dot { animation: none; transform: none; }
   /* Route progress stays visible without a delay or movement. */
   .route-loading { animation: none; }
   .route-loading-bar { animation: none; width: 100%; }
+  /* Instant, but not off: cart-pill.tsx waits for the panel's own fold end. */
+  .checkout-panel[data-state],
+  .checkout-panel[data-state] .checkout-pill-face,
+  .checkout-panel[data-state] .checkout-header,
+  .checkout-panel[data-state] .checkout-panel-body {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
 }
 
 /* Body copy at 1.6; headings bold and tight, as printed type. */

@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
+import { ProductCard } from "@/components/product-card"
 import { ProductPage } from "@/pages/product-page"
 import type { Product } from "@/lib/types"
-import { jsonResponse, makeProduct, mockFetch, pageOf, renderRoutes, signInAsUser } from "@/test/utils"
+import { jsonResponse, makeProduct, mockFetch, mockMatchMedia, pageOf, renderRoutes, signInAsUser } from "@/test/utils"
 
 jest.mock("sonner", () => ({ toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn(), info: jest.fn() }) }))
 
@@ -35,7 +36,13 @@ function renderProduct(path: string, products: Product[] = [t470, ...related, mo
     }
     return jsonResponse(products)
   })
-  return renderRoutes([{ path: "/products/:id", element: <ProductPage /> }], { initialPath: path })
+  return renderRoutes(
+    [
+      { path: "/products/:id", element: <ProductPage /> },
+      { path: "/shop", element: <ProductCard product={t470} /> },
+    ],
+    { initialPath: path },
+  )
 }
 
 describe("ProductPage", () => {
@@ -51,6 +58,22 @@ describe("ProductPage", () => {
     expect(screen.getByText(/Line one\./)).toBeInTheDocument()
     expect(screen.getByText("Intel Core i5-7300U")).toBeInTheDocument()
     expect(screen.getByText("In stock").nextSibling).toHaveTextContent("3")
+  })
+
+  it("goes back to the shop list it was opened from, also by way of a related product", async () => {
+    const user = userEvent.setup()
+    const { router } = renderProduct("/shop?category=laptops&page=2")
+    await user.click(screen.getByRole("link", { name: "ThinkPad T470" }))
+    await user.click(await screen.findByRole("link", { name: "Laptop 2" }))
+    await screen.findByRole("heading", { level: 1, name: "Laptop 2" })
+
+    await user.click(screen.getByRole("link", { name: "Back to the shop" }))
+    expect(router.state.location).toMatchObject({ pathname: "/shop", search: "?category=laptops&page=2" })
+  })
+
+  it("goes back to the whole shop when it wasn't opened from there", async () => {
+    renderProduct("/products/1")
+    expect(await screen.findByRole("link", { name: "Back to the shop" })).toHaveAttribute("href", "/shop")
   })
 
   it("uses dynamic product data and the uploaded cover in social metadata", async () => {
@@ -77,31 +100,38 @@ describe("ProductPage", () => {
     )
   })
 
-  it("switches gallery photos, resolving uploaded ones against the API", async () => {
+  it("switches gallery photos with dots and previous/next, resolving uploaded ones against the API", async () => {
     const user = userEvent.setup()
     renderProduct("/products/1")
-    const thumbs = await screen.findByRole("group", { name: "Product images" })
-    expect(within(thumbs).getAllByRole("button")).toHaveLength(3)
+    const controls = await screen.findByRole("group", { name: "Product images" })
+    expect(within(controls).getAllByRole("button")).toHaveLength(5)
+    expect(within(controls).getByRole("button", { name: "Previous image" })).toBeInTheDocument()
+    expect(within(controls).getByRole("button", { name: "Next image" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "ThinkPad T470" })).toHaveAttribute("src", "/products/t470.webp")
 
-    await user.click(within(thumbs).getByRole("button", { name: "Show image 3 of 3" }))
-    expect(within(thumbs).getByRole("button", { name: "Show image 3 of 3" })).toHaveAttribute("aria-pressed", "true")
+    await user.click(within(controls).getByRole("button", { name: "Show image 3 of 3" }))
+    expect(within(controls).getByRole("button", { name: "Show image 3 of 3" })).toHaveAttribute("aria-pressed", "true")
     expect(await screen.findByRole("img", { name: "ThinkPad T470 — image 3" })).toHaveAttribute("src", "http://api.test/images/up-1")
+
+    await user.click(within(controls).getByRole("button", { name: "Next image" }))
+    expect(within(controls).getByRole("button", { name: "Show image 1 of 3" })).toHaveAttribute("aria-pressed", "true")
+    await user.click(within(controls).getByRole("button", { name: "Previous image" }))
+    expect(within(controls).getByRole("button", { name: "Show image 3 of 3" })).toHaveAttribute("aria-pressed", "true")
   })
 
-  it("loads the main photo right away (it's the LCP) and thumbnails at thumbnail size", async () => {
+  it("loads the main photo right away (it's the LCP) and uses 44px dot controls instead of thumbnails", async () => {
     renderProduct("/products/1")
     const main = await screen.findByRole("img", { name: "ThinkPad T470" })
     expect(main).toHaveAttribute("loading", "eager")
     expect(main).toHaveAttribute("fetchpriority", "high")
-    const thumbs = screen.getByRole("group", { name: "Product images" })
-    // Thumbnails are decorative (alt=""), so query the elements directly.
-    const thumbImages = thumbs.querySelectorAll("img")
-    expect(thumbImages).toHaveLength(3)
-    thumbImages.forEach((img) => expect(img).toHaveAttribute("sizes", "calc(80px * 0.86)"))
+    const controls = screen.getByRole("group", { name: "Product images" })
+    expect(within(controls).getByRole("button", { name: "Previous image" })).toHaveClass("size-11")
+    expect(within(controls).getByRole("button", { name: "Next image" })).toHaveClass("size-11")
+    expect(within(controls).getByRole("button", { name: "Show image 1 of 3" })).toHaveClass("size-11")
+    expect(controls.querySelectorAll("img")).toHaveLength(0)
   })
 
-  it("hides the thumbnail strip with fewer than two photos", async () => {
+  it("hides the image dot controls with fewer than two photos", async () => {
     renderProduct("/products/2")
     await screen.findByRole("heading", { level: 1, name: "Laptop 2" })
     expect(screen.queryByRole("group", { name: "Product images" })).not.toBeInTheDocument()
@@ -138,6 +168,9 @@ describe("ProductPage", () => {
 
     const add = screen.getByRole("button", { name: "Add ThinkPad T470 to wishlist" })
     expect(add).toHaveTextContent("Add to Wishlist")
+    expect(add).toHaveClass("max-sm:size-14!", "max-sm:flex-none")
+    expect(add.querySelector("span")).toHaveClass("max-sm:hidden")
+    expect(add.parentElement).toHaveClass("flex-row")
     await user.click(add)
     expect(toast.success).toHaveBeenCalledWith("Saved ThinkPad T470 to your wishlist")
     expect(screen.getByRole("button", { name: "Remove ThinkPad T470 from wishlist" })).toHaveTextContent("Saved to Wishlist")
@@ -153,11 +186,47 @@ describe("ProductPage", () => {
 
     const add = screen.getByRole("button", { name: "Compare ThinkPad T470" })
     expect(add).toHaveTextContent("Compare")
+    expect(add).toHaveClass("max-sm:size-14!", "max-sm:flex-none")
+    expect(add.querySelector("span")).toHaveClass("max-sm:hidden")
+    expect(add.parentElement).toHaveClass("flex-row")
     await user.click(add)
     expect(screen.getByRole("button", { name: "Compare ThinkPad T470" })).toHaveTextContent("Compare")
     expect(screen.getByRole("button", { name: "Compare ThinkPad T470" })).toHaveAttribute("aria-pressed", "true")
     expect(toast.success).toHaveBeenCalledWith("Added ThinkPad T470 to comparison")
     expect(JSON.parse(localStorage.getItem("ecommerce.compare")!)).toEqual([expect.objectContaining({ id: 1 })])
+  })
+
+  it("on phones shows wishlist and compare as icons beside a primary Add to Cart button below the stepper", async () => {
+    const media = mockMatchMedia({ "(max-width: 639px)": true })
+    try {
+      const user = userEvent.setup()
+      signInAsUser()
+      renderProduct("/products/1")
+      await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })
+
+      const container = screen.getByRole("button", { name: "Decrease quantity" }).parentElement!
+        .parentElement as HTMLElement
+      expect(container).toHaveClass("mt-8", "w-full", "flex-col")
+      expect(container).not.toHaveClass("mx-auto", "max-w-80")
+      const stepper = container.firstElementChild as HTMLElement
+      const actions = container.lastElementChild as HTMLElement
+      expect(stepper).toHaveClass("max-sm:w-full")
+      expect(stepper.querySelector("[aria-live]")).toHaveClass("max-sm:text-lg")
+      expect(actions).toHaveClass("flex", "items-center", "gap-2")
+      const wishlist = within(actions).getByRole("button", { name: "Add ThinkPad T470 to wishlist" })
+      const compare = within(actions).getByRole("button", { name: "Compare ThinkPad T470" })
+      const buy = within(actions).getByRole("button", { name: "Add to Cart" })
+      expect(wishlist.parentElement).toBe(actions)
+      expect(compare.parentElement).toBe(actions)
+      expect(buy.parentElement).toBe(actions)
+      expect(buy).toHaveClass("h-14!", "flex-1", "rounded-full", "text-lg!")
+      expect(buy).toHaveTextContent("Add to Cart")
+
+      await user.click(buy)
+      expect(toast.success).toHaveBeenCalledWith("Added 1 × ThinkPad T470 to cart")
+    } finally {
+      media.restore()
+    }
   })
 
   it("records the view and shows other recently viewed products", async () => {
@@ -181,6 +250,36 @@ describe("ProductPage", () => {
     renderProduct("/products/1", [makeProduct({ id: 1, sold_from: "2099-03-01" })])
     expect(await screen.findByText("Available to order from Mar 1, 2099.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Add to Cart" })).toBeDisabled()
+  })
+
+  it("replaces the buy button with faded text when sold out on phones", async () => {
+    const media = mockMatchMedia({ "(max-width: 639px)": true })
+    try {
+      renderProduct("/products/1", [makeProduct({ id: 1, available_quantity: 0 })])
+      await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })
+
+      const note = screen.getByText("Not available now")
+      expect(note.tagName).toBe("SPAN")
+      expect(note).toHaveClass("flex-1", "text-muted-foreground", "opacity-60", "max-sm:h-14", "max-sm:text-lg")
+      expect(screen.queryByRole("button", { name: "Add to Cart" })).not.toBeInTheDocument()
+      expect(screen.getByText("Sold Out")).toBeInTheDocument()
+      const actions = screen.getByRole("button", { name: "Decrease quantity" }).parentElement!.parentElement!
+        .lastElementChild as HTMLElement
+      expect(within(actions).getByText("Not available now")).toBe(note)
+    } finally {
+      media.restore()
+    }
+  })
+
+  it("replaces the buy button with faded text when discontinued on desktop", async () => {
+    renderProduct("/products/1", [makeProduct({ id: 1, sold_to: "2000-01-01" })])
+    await screen.findByRole("heading", { level: 1, name: "ThinkPad T470" })
+
+    const note = screen.getByText("Not available now")
+    expect(note.tagName).toBe("SPAN")
+    expect(note).toHaveClass("h-9", "flex-1", "text-muted-foreground", "opacity-60")
+    expect(screen.queryByRole("button", { name: "Add to Cart" })).not.toBeInTheDocument()
+    expect(screen.getByText("Discontinued")).toBeInTheDocument()
   })
 
   it("shows up to four related products from the same category", async () => {
@@ -260,10 +359,10 @@ describe("ProductPage", () => {
     ])
   })
 
-  it("shows the store as the seller of its own products", async () => {
+  it("hides the sold-by line for the store's own products", async () => {
     renderProduct("/products/2")
     await screen.findByRole("heading", { level: 1, name: "Laptop 2" })
-    expect(screen.getByText(/Sold by/)).toHaveTextContent("Sold by ThinkInRed")
+    expect(screen.queryByText(/Sold by/)).not.toBeInTheDocument()
     expect(screen.getByText("Tested before shipping")).toBeInTheDocument()
   })
 

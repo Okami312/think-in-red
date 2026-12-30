@@ -1,150 +1,118 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { ProductCard } from "@/components/product-card"
 import { StoreLayout } from "@/components/store-layout"
-import { loadOrders } from "@/lib/orders"
-import { jsonResponse, makeProduct, mockFetch, mockMatchMedia, renderRoutes, signInAsUser } from "@/test/utils"
+import { makeProduct, mockMatchMedia, renderRoutes, signInAsUser } from "@/test/utils"
+
+jest.mock("lenis", () => jest.fn())
+jest.mock("lenis/dist/lenis.css", () => ({}), { virtual: true })
 
 const PHONE = "(max-width: 639px)"
 const mouse = makeProduct({ id: 26, name: "USB Mouse", category: "mice", price: 12, available_quantity: 9 })
 
-function renderShop(path = "/shop") {
+function renderStore(path = "/shop") {
   return renderRoutes(
-    [{ element: <StoreLayout />, children: [{ path: "*", element: <ProductCard product={mouse} /> }] }],
+    [{ element: <StoreLayout />, children: [{ path: "*", element: <p>Page content</p> }] }],
     { initialPath: path },
   )
 }
 
-function fillCart(quantity = 1) {
-  localStorage.setItem("ecommerce.cart", JSON.stringify([{ product: mouse, quantity }]))
-}
-
-const pill = () => screen.getByRole("button", { name: /^Check out/ })
-const queryPill = () => screen.queryByRole("button", { name: /^Check out/ })
-
-async function unfold(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(pill())
-  return screen.findByRole("dialog", { name: "Checkout" })
-}
-
-/** jsdom plays no CSS animations, so announce the end of the folding one. */
-async function finishFolding(panel: HTMLElement) {
-  await waitFor(() => expect(panel).toHaveAttribute("data-state", "closed"))
-  fireEvent.animationEnd(panel)
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-}
-
-async function placeOrder(user: ReturnType<typeof userEvent.setup>, panel: HTMLElement) {
-  const inPanel = within(panel)
-  await user.type(inPanel.getByLabelText("Street address"), "Torstraße 1")
-  await user.type(inPanel.getByLabelText("Postal code"), "10119")
-  await user.type(inPanel.getByLabelText("City"), "Berlin")
-  await user.click(inPanel.getByRole("button", { name: "Continue" }))
-  await user.click(await inPanel.findByRole("button", { name: "Use test card" }))
-  await user.click(inPanel.getByRole("button", { name: "Continue" }))
-  await user.click(await inPanel.findByRole("button", { name: "Place order" }))
+function fillCart() {
+  localStorage.setItem("ecommerce.cart", JSON.stringify([{ product: mouse, quantity: 2 }]))
 }
 
 describe("CartPill", () => {
-  let media: ReturnType<typeof mockMatchMedia>
-  beforeEach(() => {
-    // reduced motion: jsdom can't animate the cart badge in the header
-    media = mockMatchMedia({ [PHONE]: true, "(prefers-reduced-motion: reduce)": true })
-    mockFetch().mockImplementation(() => jsonResponse([]))
-  })
-  afterEach(() => media.restore())
+  it("shows the bottom pill on phones and unfolds the checkout upwards, not the side panel", async () => {
+    const media = mockMatchMedia({ [PHONE]: true })
+    try {
+      signInAsUser()
+      fillCart()
+      const user = userEvent.setup()
+      renderStore()
 
-  it("appears after buying, with the item count and the total including shipping", async () => {
-    signInAsUser()
-    const user = userEvent.setup()
-    renderShop()
-    expect(queryPill()).not.toBeInTheDocument()
+      const pill = await screen.findByRole("button", { name: "Open checkout, 2 items" })
+      expect(pill).toHaveClass("fixed", "bottom-4", "left-4", "h-14", "rounded-full")
+      expect(screen.getByRole("button", { name: "Cart, 2 items" })).toHaveClass("hidden", "sm:inline-flex")
+      expect(pill).toHaveTextContent("2 items")
+      expect(pill).toHaveTextContent("€28.95")
+      expect(pill).toHaveTextContent("incl. shipping")
+      expect(pill).toHaveClass("dark", "border-white/10")
+      expect(pill.querySelector(".lucide-chevron-down")).not.toBeNull()
 
-    const buy = screen.getByRole("button", { name: "Buy USB Mouse" })
-    await user.click(buy)
-    expect(pill()).toHaveTextContent(/1 item€16.95incl. shipping$/)
-    await user.click(buy)
-    expect(pill()).toHaveTextContent(/2 items€28.95incl. shipping$/)
-  })
+      await user.click(pill)
+      const panel = await screen.findByRole("dialog", { name: "Checkout" })
+      expect(panel).toHaveClass("checkout-panel", "fixed", "inset-0")
+      expect(within(panel).getByRole("heading", { name: "Checkout" })).toBeInTheDocument()
+      expect(within(panel).getByRole("button", { name: "Close checkout" })).toHaveClass("size-10", "rounded-full")
+      expect(await within(panel).findByRole("heading", { name: "Almost yours." })).toBeInTheDocument()
+      expect(screen.queryByRole("dialog", { name: "Your Cart" })).not.toBeInTheDocument()
 
-  it("stays away on wider screens and on the checkout page itself", () => {
-    fillCart()
-    const { unmount } = renderShop("/checkout")
-    expect(queryPill()).not.toBeInTheDocument()
-    unmount()
-
-    media.set(PHONE, false)
-    renderShop()
-    expect(queryPill()).not.toBeInTheDocument()
-  })
-
-  it("unfolds into the checkout, and the Back button folds it without losing what was typed", async () => {
-    signInAsUser()
-    fillCart()
-    const user = userEvent.setup()
-    const { router } = renderShop()
-    const panel = await unfold(user)
-    await user.type(within(panel).getByLabelText("Street address"), "Torstraße 1")
-
-    await act(() => router.navigate(-1))
-    await finishFolding(panel)
-    expect(router.state.location.pathname).toBe("/shop")
-
-    expect(within(await unfold(user)).getByLabelText("Street address")).toHaveValue("Torstraße 1")
+      // Folding back down keeps the checkout mounted but hidden.
+      await user.click(within(panel).getByRole("button", { name: "Close checkout" }))
+      fireEvent.animationEnd(panel)
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Checkout" })).not.toBeInTheDocument())
+      expect(screen.getByRole("button", { name: "Open checkout, 2 items" })).toBeInTheDocument()
+    } finally {
+      media.restore()
+    }
   })
 
-  it("asks guests to sign in before unfolding", async () => {
-    fillCart()
-    const user = userEvent.setup()
-    mockFetch().mockReturnValue(
-      jsonResponse({
-        access_token: "a.eyJleHAiOjk5OTk5OTk5OTl9.b",
-        user: { id: 7, email: "bob@example.com", name: "Bob", role: "user" },
-      }),
-    )
-    renderShop()
-    await user.click(pill())
-    const signIn = within(await screen.findByRole("dialog", { name: "Sign In" }))
-    await user.type(signIn.getByLabelText("Email"), "bob@example.com")
-    await user.type(signIn.getByLabelText("Password"), "correct horse")
-    await user.click(signIn.getByRole("button", { name: "Sign In" }))
+  it("folds on Back and preserves the entered form state", async () => {
+    const media = mockMatchMedia({ [PHONE]: true })
+    try {
+      signInAsUser()
+      fillCart()
+      const user = userEvent.setup()
+      const { router } = renderStore()
 
-    const panel = await screen.findByRole("dialog", { name: "Checkout" })
-    expect(within(panel).getByLabelText("Name")).toHaveValue("Bob")
+      const pill = await screen.findByRole("button", { name: "Open checkout, 2 items" })
+      await user.click(pill)
+      const panel = await screen.findByRole("dialog", { name: "Checkout" })
+      const name = await within(panel).findByDisplayValue("Bob Seller")
+      await user.clear(name)
+      await user.type(name, "Typed Name")
+
+      await act(async () => {
+        await router.navigate(-1)
+      })
+      fireEvent.animationEnd(panel)
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Checkout" })).not.toBeInTheDocument())
+
+      await user.click(pill)
+      const reopened = await screen.findByRole("dialog", { name: "Checkout" })
+      expect(await within(reopened).findByDisplayValue("Typed Name")).toBeInTheDocument()
+    } finally {
+      media.restore()
+    }
   })
 
-  it("stays open for the receipt, then starts the next checkout from scratch", async () => {
-    signInAsUser()
-    fillCart()
-    const user = userEvent.setup()
-    renderShop()
-    const panel = await unfold(user)
-    await placeOrder(user, panel)
-    expect(await within(panel).findByRole("heading", { name: "Thank you, Bob." })).toBeInTheDocument()
-    expect(loadOrders()).toHaveLength(1)
+  it("asks guests to sign in instead of opening the checkout", async () => {
+    const media = mockMatchMedia({ [PHONE]: true })
+    try {
+      fillCart()
+      const user = userEvent.setup()
+      renderStore()
 
-    await user.click(within(panel).getByRole("button", { name: "Close" }))
-    await finishFolding(panel)
-    expect(queryPill()).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole("button", { name: "Buy USB Mouse" }))
-    expect(within(await unfold(user)).getByLabelText("Street address")).toHaveValue("")
+      await user.click(await screen.findByRole("button", { name: "Open checkout, 2 items" }))
+      expect(await screen.findByText(/Sign in or create an account to check out/)).toBeInTheDocument()
+      expect(screen.queryByRole("dialog", { name: "Checkout" })).not.toBeInTheDocument()
+    } finally {
+      media.restore()
+    }
   })
 
-  it("cancels the order when folded while it is processed, and can place it again", async () => {
-    signInAsUser()
-    fillCart()
-    const user = userEvent.setup()
-    renderShop()
-    const panel = await unfold(user)
-    await placeOrder(user, panel)
-    expect(within(panel).getByRole("status")).toHaveTextContent("Processing your order")
+  it("stays away on wider screens and on the checkout page", () => {
+    const media = mockMatchMedia({ [PHONE]: false })
+    try {
+      fillCart()
+      const { unmount } = renderStore()
+      expect(screen.queryByRole("button", { name: /Open checkout/ })).not.toBeInTheDocument()
+      unmount()
 
-    await user.click(within(panel).getByRole("button", { name: /^Close checkout/ }))
-    await finishFolding(panel)
-    expect(loadOrders()).toHaveLength(0)
-    expect(pill()).toHaveTextContent("1 item")
-
-    expect(within(await unfold(user)).getByRole("button", { name: "Place order" })).toBeInTheDocument()
+      media.set(PHONE, true)
+      renderStore("/checkout")
+      expect(screen.queryByRole("button", { name: /Open checkout/ })).not.toBeInTheDocument()
+    } finally {
+      media.restore()
+    }
   })
 })

@@ -108,21 +108,33 @@ export function ShopPage() {
   }
 
   const filters = <ShopFilters search={search} onChange={(changes: FilterChanges) => update(changes)} />
+  const headingLabel = current?.label ?? "Shop All"
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-6xl px-4 pt-6 pb-8">
       <Seo
-        title={current?.label ?? "Everything"}
+        title={headingLabel}
         description={
           current
             ? `${current.blurb}. Browse pre-owned ${current.label.toLowerCase()} from the store and independent sellers.`
-            : "Every ThinkPad listing, from the store and from sellers."
+            : "Browse pre-owned ThinkPads from the store and independent sellers."
         }
       />
-      <header className="mb-8">
-        <p className="font-mono text-xs tracking-[0.2em] text-primary uppercase">Shop</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance">{current?.label ?? "Everything"}</h1>
-        <p className="mt-1 text-muted-foreground">{current?.blurb ?? "Every ThinkPad listing, from the store and from sellers."}</p>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-4xl font-bold tracking-tight text-balance text-white sm:text-5xl lg:text-6xl">
+            {headingLabel}
+          </h1>
+          {current && (
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">{current.blurb}</p>
+          )}
+        </div>
+        {data && !error && !isPending && (
+          <p className="font-mono text-xs whitespace-nowrap text-muted-foreground" aria-live="polite">
+            {data.total} product{data.total === 1 ? "" : "s"}
+            {pages > 1 && ` · page ${page} of ${pages}`}
+          </p>
+        )}
       </header>
 
       <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
@@ -211,10 +223,6 @@ export function ShopPage() {
           ) : (
             // Dimmed while the next results load; the previous ones stay in place.
             <div aria-busy={isPlaceholderData} className={cn("transition-opacity", isPlaceholderData && "opacity-60")}>
-              <p className="mb-3 font-mono text-xs text-muted-foreground" aria-live="polite">
-                {data.total} product{data.total === 1 ? "" : "s"}
-                {pages > 1 && ` · page ${page} of ${pages}`}
-              </p>
               {/* keyed by category: switching category replays the entrance; typing doesn't */}
               {/* The first row is what's on screen at load. */}
               <ProductGrid

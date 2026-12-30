@@ -1,16 +1,17 @@
-import { ArrowUpIcon, GitCompareArrowsIcon, MenuIcon } from "lucide-react"
+import { ArrowLeftIcon, ArrowUpIcon, ArrowUpRightIcon, GitCompareArrowsIcon, LayoutGridIcon, MenuIcon, TagIcon, XIcon } from "lucide-react"
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react"
-import { useState } from "react"
-import { Link, NavLink, Outlet, useLocation, useSearchParams } from "react-router"
+import { useState, type CSSProperties } from "react"
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router"
 import { AccountMenu } from "@/components/account-menu"
 import { CartPill } from "@/components/cart-pill"
 import { CartSheet } from "@/components/cart-sheet"
 import { SmoothScroll } from "@/components/smooth-scroll"
 import { StoreFooter } from "@/components/store-footer"
 import { Logo } from "@/components/logo"
+import { ProductArt } from "@/components/product-art"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { useCart } from "@/lib/cart"
 import { CATEGORIES, categoryStyle } from "@/lib/categories"
 import { useCompare } from "@/lib/compare"
@@ -23,7 +24,7 @@ function useActiveCategory() {
   return pathname === "/shop" ? (params.get("category") ?? "all") : null
 }
 
-function CategoryNav({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
+function CategoryNav({ className }: { className?: string }) {
   const active = useActiveCategory()
   return (
     <nav className={className}>
@@ -31,7 +32,6 @@ function CategoryNav({ className, onNavigate }: { className?: string; onNavigate
         <Link
           key={c.slug}
           to={`/shop?category=${c.slug}`}
-          onClick={onNavigate}
           aria-current={active === c.slug ? "page" : undefined}
           style={categoryStyle(c.slug)}
           className={cn(
@@ -55,9 +55,65 @@ function CategoryNav({ className, onNavigate }: { className?: string; onNavigate
   )
 }
 
+const EDITORIAL_LINKS = [
+  { slug: "all", label: "Shop All", blurb: "The complete collection" },
+  ...CATEGORIES,
+]
+
+/** A full-screen, typography-led menu for phones and tablets. */
+function EditorialCategoryNav() {
+  const active = useActiveCategory()
+  return (
+    <nav aria-label="Categories" className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 sm:py-6">
+      <ol className="flex min-h-full flex-col justify-center">
+        {EDITORIAL_LINKS.map(({ slug, label, blurb }, index) => (
+          <li
+            key={slug}
+            className="animate-enter motion-reduce:animate-none"
+            style={{ ...categoryStyle(slug), "--delay": `${70 + index * 45}ms` } as CSSProperties}
+          >
+            <Link
+              to={slug === "all" ? "/shop" : `/shop?category=${slug}`}
+              aria-current={active === slug ? "page" : undefined}
+              className="group flex min-h-14 items-center gap-3 rounded-xl px-3 py-3 outline-none transition-colors hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-16 sm:gap-5"
+            >
+              <span
+                className={cn(
+                  "flex-1 font-space-grotesk text-[clamp(1.55rem,7vw,3.25rem)] leading-[1.05] font-semibold tracking-[-0.045em] transition-[color,transform] duration-300 group-hover:translate-x-1 group-hover:text-(--accent)",
+                  active === slug && "text-(--accent)",
+                )}
+              >
+                {label}
+              </span>
+              <span aria-hidden className="hidden w-44 shrink-0 text-right text-xs leading-relaxed text-muted-foreground md:block">
+                {blurb}
+              </span>
+              <span
+                aria-hidden
+                className="hidden w-16 shrink-0 text-(--accent) opacity-25 transition-opacity duration-300 group-hover:opacity-70 md:block"
+              >
+                {slug === "all" ? (
+                  <LayoutGridIcon className="mx-auto size-7 stroke-[1.25]" />
+                ) : (
+                  <ProductArt category={slug} className="max-h-10" />
+                )}
+              </span>
+              <ArrowUpRightIcon
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground transition-[color,transform] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-(--accent)"
+              />
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
 export function StoreLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const { count: compareCount } = useCompare()
   const { count: cartCount } = useCart()
   const phone = useMediaQuery("(max-width: 639px)")
@@ -109,27 +165,78 @@ export function StoreLayout() {
         >
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" aria-label="Open menu">
-                <MenuIcon />
+              <Button variant="ghost" size="icon-lg" className="-ml-2 size-11 sm:size-9 lg:hidden" aria-label="Open menu">
+                <MenuIcon className="size-7 sm:size-4" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72">
-              <SheetHeader>
-                <SheetTitle>
-                  <Logo />
-                </SheetTitle>
-              </SheetHeader>
-              <div className="flex flex-col gap-1 px-2">
-                <NavLink to="/shop" onClick={() => setMenuOpen(false)} className="rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-                  Shop All
-                </NavLink>
-                <CategoryNav className="flex flex-col" onNavigate={() => setMenuOpen(false)} />
-                <NavLink to="/sell" onClick={() => setMenuOpen(false)} className="mt-2 rounded-md border-t px-2.5 py-1.5 pt-3 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-                  Sell an Item
-                </NavLink>
-                <NavLink to="/compare" onClick={() => setMenuOpen(false)} className="rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-                  Compare{compareCount > 0 ? ` (${compareCount})` : ""}
-                </NavLink>
+            <SheetContent
+              side="left"
+              showCloseButton={false}
+              className="inset-0 h-dvh w-full max-w-none gap-0 overflow-hidden rounded-none border-0 bg-background p-0 text-foreground shadow-none duration-300 ease-(--ease-out) data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-dvh data-[side=left]:w-full data-[side=left]:max-w-none data-[side=left]:border-0 data-[side=left]:sm:max-w-none data-[side=left]:data-open:slide-in-from-left data-[side=left]:data-closed:slide-out-to-left motion-reduce:animate-none motion-reduce:transition-none"
+              onClick={(e) => {
+                if ((e.target as Element).closest("a")) setMenuOpen(false)
+              }}
+            >
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              <SheetDescription className="sr-only">Browse product categories and store links.</SheetDescription>
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    "radial-gradient(ellipse at 90% 0%, color-mix(in oklch, var(--primary) 9%, transparent), transparent 55%)",
+                }}
+              />
+              <div
+                className="relative mx-auto flex h-dvh min-h-0 w-full max-w-6xl flex-col px-5 pt-4 sm:px-8 sm:pt-6"
+                style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
+              >
+                <div className="grid shrink-0 grid-cols-[auto_1fr_auto] items-center border-b pb-4">
+                  <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    className="size-11 rounded-full sm:hidden"
+                    aria-label="Go back"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate(-1)
+                    }}
+                  >
+                    <ArrowLeftIcon className="size-5" />
+                  </Button>
+                  <div className="justify-self-center">
+                    <Logo />
+                  </div>
+                  <SheetClose asChild>
+                    <Button variant="outline" size="icon-lg" className="size-11 rounded-full" aria-label="Close menu">
+                      <XIcon className="size-5" />
+                    </Button>
+                  </SheetClose>
+                </div>
+
+                <EditorialCategoryNav />
+
+                <div className="mt-auto grid shrink-0 grid-cols-2 gap-3 border-t pt-4">
+                  <Button
+                    variant="outline"
+                    className="h-12 rounded-full px-3 text-sm aria-[current=page]:border-primary!"
+                    asChild
+                  >
+                    <NavLink to="/sell">
+                      <TagIcon data-icon="inline-start" />
+                      Sell an Item
+                    </NavLink>
+                  </Button>
+                  <Button
+                    className="h-12 rounded-full px-3 text-sm aria-[current=page]:ring-2 aria-[current=page]:ring-ring/50"
+                    asChild
+                  >
+                    <NavLink to="/compare">
+                      <GitCompareArrowsIcon data-icon="inline-start" />
+                      Compare{compareCount > 0 ? ` (${compareCount})` : ""}
+                    </NavLink>
+                  </Button>
+                </div>
               </div>
             </SheetContent>
           </Sheet>
@@ -180,7 +287,7 @@ export function StoreLayout() {
           <motion.div
             className={cn(
               "fixed right-4 bottom-4 z-40 transition-[bottom] duration-300 sm:right-6 sm:bottom-6",
-              showPill && "bottom-22", // above the cart pill
+              showPill && "bottom-24", // above the small cart pill
             )}
             initial={{ opacity: 0, y: 12, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -200,7 +307,7 @@ export function StoreLayout() {
         )}
       </AnimatePresence>
 
-      <StoreFooter className={showPill ? "pb-18" : undefined} />
+      <StoreFooter className={showPill ? "pb-24" : undefined} />
       <CartPill visible={showPill} />
     </div>
   )

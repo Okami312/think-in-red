@@ -70,7 +70,8 @@ function SheetContent({
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-3 right-3"
+              // 28px to look at, 44px to touch
+              className="absolute top-3 right-3 after:absolute after:-inset-[9px]"
               size="icon-sm"
             >
               <XIcon
