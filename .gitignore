@@ -19,3 +19,7 @@ ecommerce-main.zip
 .vscode/*
 !.vscode/extensions.json
 .claude/
+
+# AI assistant skills (local tooling)
+.agents/
+skills-lock.json
