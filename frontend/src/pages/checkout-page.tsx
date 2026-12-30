@@ -1,5 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CheckIcon, InfoIcon, LockIcon, MinusIcon, PlusIcon, ShoppingBagIcon, StoreIcon, Trash2Icon } from "lucide-react"
+import {
+  CheckIcon,
+  InfoIcon,
+  LockIcon,
+  MinusIcon,
+  PlusIcon,
+  ShoppingBagIcon,
+  StoreIcon,
+  Trash2Icon,
+} from "lucide-react"
 import { motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 import { Controller, useForm, type Control, type FieldPath, type FieldValues } from "react-hook-form"
@@ -99,7 +108,13 @@ export function CheckoutPage() {
   )
   // The auth gate comes first: neither the form nor a confirmation ever renders for a guest,
   // so signing out hides any personal details or confirmation that were on screen.
-  if (!account) return <>{checkoutSeo}<SignInGate /></>
+  if (!account)
+    return (
+      <>
+        {checkoutSeo}
+        <SignInGate />
+      </>
+    )
   // Keyed by the composite account key: an account switch remounts this subtree and resets
   // every piece of checkout state, so account B can never see or submit account A's data.
   return <CheckoutContents key={accountKeyFor(account)} account={account} />
@@ -188,7 +203,13 @@ function CheckoutContents({ account }: { account: Account }) {
         <OrderStatus items={cart.items} order={order} />
       </>
     )
-  if (cart.items.length === 0) return <>{checkoutSeo}<EmptyCart /></>
+  if (cart.items.length === 0)
+    return (
+      <>
+        {checkoutSeo}
+        <EmptyCart />
+      </>
+    )
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">

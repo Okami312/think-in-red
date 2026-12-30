@@ -42,7 +42,9 @@ describe("App routes", () => {
 
   it("serves the home page inside the store layout", async () => {
     await renderAppAt("/")
-    expect(screen.getByRole("heading", { level: 1, name: "Every machine has a past. Give it a future." })).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Every machine has a past. Give it a future." }),
+    ).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Skip to Content" })).toBeInTheDocument()
     await expectTitle("ThinkInRed — ThinkPad laptops, monitors & gear")
   })
@@ -52,7 +54,9 @@ describe("App routes", () => {
     await renderAppAt("/")
     expect(await screen.findByRole("heading", { level: 1, name: "Shop All" })).toBeInTheDocument()
     expect(window.location.pathname).toBe("/shop")
-    expect(screen.queryByRole("heading", { level: 1, name: "Every machine has a past. Give it a future." })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { level: 1, name: "Every machine has a past. Give it a future." }),
+    ).not.toBeInTheDocument()
     await expectTitle("Shop All · ThinkInRed")
   })
 
